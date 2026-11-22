@@ -3,7 +3,9 @@
 namespace App\Support;
 
 use App\Models\User;
+use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Session;
+use Illuminate\Support\Str;
 
 class RoleContext
 {
@@ -19,12 +21,15 @@ class RoleContext
         }
 
         return User::query()->orderBy('id')->first()
-            ?? User::factory()->create([
-                'name' => 'Jan Peter Santing',
-                'email' => 'jpsanting@glascentralenoord.nl',
-                'role' => 'directie',
-                'avatar_initials' => 'JS',
-            ]);
+            ?? User::firstOrCreate(
+                ['email' => 'jpsanting@glascentralenoord.nl'],
+                [
+                    'name' => 'Jan Peter Santing',
+                    'password' => Hash::make(Str::random(32)),
+                    'role' => 'directie',
+                    'avatar_initials' => 'JS',
+                ],
+            );
     }
 
     public static function switchTo(User $user): void
