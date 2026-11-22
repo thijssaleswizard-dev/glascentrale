@@ -1,0 +1,859 @@
+@extends('layouts.app')
+
+@section('title', $project->calculation_number.' — '.$project->title)
+@section('header', $project->calculation_number.' (v'.$project->active_version_number.')')
+
+@section('content')
+@php $mat = $project->materialStatusSummary(); @endphp
+
+<div class="space-y-6">
+    {{-- Projectkop met alle 9 verplichte projectvelden uit §3 --}}
+    <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-4">
+        <div class="flex flex-wrap items-start justify-between gap-4">
+            <div>
+                <div class="flex flex-wrap items-center gap-2.5">
+                    <h2 class="text-xl font-bold text-gcn-slate">{{ $project->title }}</h2>
+                    <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium bg-gcn-canvas border border-gcn-border text-gcn-slate">
+                        <span class="w-1.5 h-1.5 rounded-full {{ in_array($project->status, ['opdracht', 'in_uitvoering', 'gereed']) ? 'bg-gcn-green' : 'bg-gcn-ice' }}"></span>
+                        {{ $project->statusMeta()['label'] }}
+                    </span>
+                </div>
+                <p class="text-xs text-gcn-muted mt-1">
+                    Prijslijst: <strong>{{ $project->priceList->code }}</strong> (ingangsdatum {{ $project->priceList->effective_from->format('d-m-Y') }})
+                    @if($project->robaws_project_id) • Robaws Project: <strong>{{ $project->robaws_project_id }}</strong> @endif
+                    @if($project->robaws_offer_id) • Robaws Offerte: <strong>{{ $project->robaws_offer_id }}</strong> @endif
+                </p>
+            </div>
+            <div class="flex items-center gap-2">
+                <a href="{{ route('projects.print-offer', $project) }}" target="_blank"
+                   class="px-3.5 py-2 rounded-lg text-xs font-medium bg-white border border-gcn-border text-gcn-slate hover:bg-gcn-canvas">
+                    Offerte PDF
+                </a>
+                @if(! $project->work_package_generated_at)
+                    <form action="{{ route('projects.work-package.generate', $project) }}" method="POST">
+                        @csrf
+                        <button type="submit" class="px-4 py-2 rounded-lg text-xs font-semibold bg-gcn-green-dark text-white hover:bg-gcn-green-darker cursor-pointer">
+                            Opdracht & Werkpakket aanmaken →
+                        </button>
+                    </form>
+                @endif
+            </div>
+        </div>
+
+        {{-- De 9 projectgegevens uit §3 overzichtelijk op één rustige rij --}}
+        <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 pt-3 border-t border-gcn-border text-xs">
+            <div>
+                <span class="text-gcn-muted block">Klant</span>
+                <strong class="text-gcn-slate font-semibold">{{ $project->customer->name }}</strong>
+            </div>
+            <div>
+                <span class="text-gcn-muted block">Adres & Afstand</span>
+                <strong class="text-gcn-slate font-semibold">{{ $project->site_address }}, {{ $project->site_city }} ({{ $project->distance_km }} km)</strong>
+            </div>
+            <div>
+                <span class="text-gcn-muted block">Datum & Calculatienr.</span>
+                <strong class="text-gcn-slate font-semibold tabular-nums">{{ $project->calculation_date->format('d-m-Y') }} • {{ $project->calculation_number }}</strong>
+            </div>
+            <div>
+                <span class="text-gcn-muted block">Versie</span>
+                <strong class="text-gcn-slate font-semibold">v{{ $project->active_version_number }}</strong>
+            </div>
+            <div>
+                <span class="text-gcn-muted block">Objecttype (BTW)</span>
+                <strong class="text-gcn-slate font-semibold">{{ explode(' — ', \App\Models\Project::OBJECT_TYPES[$project->object_type] ?? $project->object_type)[0] }}</strong>
+            </div>
+            <div>
+                <span class="text-gcn-muted block">Windlast & Hoogte</span>
+                <strong class="text-gcn-slate font-semibold">Gebied {{ $project->wind_zone }} • {{ $project->building_height_m }} m</strong>
+            </div>
+        </div>
+
+        {{-- Tabs --}}
+        <div class="flex overflow-x-auto border-t border-gcn-border pt-3 -mb-2 gap-6 text-sm">
+            @php
+                $tabs = [
+                    'calculatie' => '1. Calculatie & Opname ('.$project->elements->count().')',
+                    'werkvoorbereiding' => '2. Werkvoorbereiding & Werkpakket',
+                    'bestellingen' => '3. Bestellingen ('.$project->supplierOrders->count().')',
+                    'uitvoering' => '4. Uitvoering & Nacalculatie',
+                    'robaws' => '5. Robaws & Historie',
+                ];
+            @endphp
+            @foreach($tabs as $tKey => $tLabel)
+                <a href="{{ route('projects.show', ['project' => $project, 'tab' => $tKey]) }}"
+                   class="pb-2.5 whitespace-nowrap border-b-2 transition {{ $activeTab === $tKey ? 'border-gcn-green text-gcn-slate font-semibold' : 'border-transparent text-gcn-muted hover:text-gcn-slate' }}">
+                    {{ $tLabel }}
+                </a>
+            @endforeach
+        </div>
+    </div>
+
+    {{-- Impactmelding bij wijzigingen na opdracht (§4: gevolgen voor kosten, bestelling en planning) --}}
+    @if($postOrderImpact && $postOrderImpact['has_changes'])
+        <div class="rounded-xl bg-amber-50/80 border border-amber-200 p-4 text-xs text-amber-950 space-y-2">
+            <div class="font-semibold">
+                Wijziging na opdracht gedetecteerd (t.o.v. goedgekeurde offerteversie v{{ $postOrderImpact['approved_version_number'] }})
+            </div>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div class="p-2.5 rounded-lg bg-white border border-amber-200">
+                    <span class="text-gcn-muted block">1. Gevolgen voor kosten</span>
+                    <strong class="tabular-nums">{{ $postOrderImpact['cost_delta'] >= 0 ? '+' : '' }}€ {{ number_format($postOrderImpact['cost_delta'], 2, ',', '.') }} excl. BTW ({{ $postOrderImpact['m2_delta'] >= 0 ? '+' : '' }}{{ $postOrderImpact['m2_delta'] }} m²)</strong>
+                </div>
+                <div class="p-2.5 rounded-lg bg-white border border-amber-200">
+                    <span class="text-gcn-muted block">2. Gevolgen voor bestelling</span>
+                    <strong>{{ $postOrderImpact['order_impact'] }}</strong>
+                </div>
+                <div class="p-2.5 rounded-lg bg-white border border-amber-200">
+                    <span class="text-gcn-muted block">3. Gevolgen voor planning ({{ $postOrderImpact['hours_delta'] >= 0 ? '+' : '' }}{{ $postOrderImpact['hours_delta'] }} uur)</span>
+                    <strong>{{ $postOrderImpact['planning_impact'] }}</strong>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ==================== TAB 1: CALCULATIE & OPNAME ==================== --}}
+    @if($activeTab === 'calculatie')
+        <div class="grid grid-cols-1 xl:grid-cols-3 gap-6" x-data="{ showAddElement: {{ $project->elements->isEmpty() ? 'true' : 'false' }}, showSettings: false }">
+            <div class="xl:col-span-2 space-y-5">
+                <div class="bg-white rounded-xl border border-gcn-border overflow-hidden">
+                    <div class="px-6 py-4 border-b border-gcn-border flex flex-wrap items-center justify-between gap-3">
+                        <div>
+                            <h3 class="font-semibold text-gcn-slate text-sm">Opgenomen elementen ({{ $project->elements->sum('quantity') }} ruiten)</h3>
+                            <p class="text-xs text-gcn-muted tabular-nums mt-0.5">
+                                Werkelijke oppervlakte: <strong>{{ number_format($totals['total_actual_m2'], 3, ',', '.') }} m²</strong> •
+                                Factuuroppervlakte: <strong class="text-gcn-green-darker">{{ number_format($totals['total_billing_m2'], 3, ',', '.') }} m²</strong>
+                                (min. {{ number_format((float) $project->priceList->min_billing_area_m2, 2, ',', '.') }} m² per isolatieruit)
+                            </p>
+                        </div>
+                        <button @click="showAddElement = !showAddElement" class="px-3.5 py-2 rounded-lg text-xs font-semibold bg-gcn-green-dark text-white hover:bg-gcn-green-darker cursor-pointer">
+                            <span x-text="showAddElement ? 'Sluiten' : '+ Element / ruit opnemen'"></span>
+                        </button>
+                    </div>
+
+                    {{-- Uitklapbaar Element Opname Formulier (alle velden uit §3 incl. foto & afhankelijke keuzelijsten) --}}
+                    <div x-show="showAddElement" x-cloak class="p-6 bg-gcn-canvas/60 border-b border-gcn-border"
+                         x-data="elementRuleForm(@js($clientRules), {{ (float) $project->priceList->min_billing_area_m2 }}, '{{ $project->wind_zone }}', {{ (float) $project->building_height_m }})">
+                        <form action="{{ route('projects.elements.store', $project) }}" method="POST" enctype="multipart/form-data" class="space-y-4">
+                            @csrf
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Ligging / Gevel</label>
+                                    <select name="facade_location" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2">
+                                        <option>Voorgevel</option><option>Achtergevel</option><option>Zijgevel links</option><option>Zijgevel rechts</option><option>Dak</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Verdieping</label>
+                                    <select name="floor_level" x-model="floorLevel" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2">
+                                        <option>Begane grond</option><option>1e verdieping</option><option>2e verdieping</option><option>3e verdieping+</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Kozijn / Raam / Deur</label>
+                                    <select name="element_type" x-model="elementType" @change="onPrimaryChange()" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2 font-medium">
+                                        @foreach(\App\Services\CalculationRuleEngine::ELEMENT_TYPES as $k => $lbl)
+                                            <option value="{{ $k }}">{{ $lbl }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Bestaande situatie</label>
+                                    <select name="existing_situation" x-model="existingSituation" @change="onExistingChange()" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2">
+                                        @foreach(\App\Services\CalculationRuleEngine::EXISTING_SITUATIONS as $k => $lbl)
+                                            <option value="{{ $k }}">{{ $lbl }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Verwijderen</label>
+                                    <select name="removal_action" x-model="removalAction" @change="onPrimaryChange()" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2 font-medium">
+                                        @foreach(\App\Services\CalculationRuleEngine::REMOVAL_ACTIONS as $k => $lbl)
+                                            <option value="{{ $k }}">{{ $lbl }}</option>
+                                        @endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Nieuwe situatie (afhankelijke keuzelijst)</label>
+                                    <select name="new_solution" x-model="newSolution" @change="applySolutionDefaults()" class="w-full rounded-lg border border-gcn-green-border bg-gcn-green-soft px-2.5 py-2 font-semibold text-gcn-slate">
+                                        <template x-for="solKey in allowedSolutions" :key="solKey">
+                                            <option :value="solKey" x-text="rules.new_solutions[solKey]"></option>
+                                        </template>
+                                    </select>
+                                    <p x-show="ruleHint" x-text="ruleHint" class="mt-1 text-[11px] text-gcn-green-darker"></p>
+                                    <p x-show="allowedSolutions.length === 0" class="mt-1 text-[11px] text-red-600 font-medium">Ongeldige combinatie geblokkeerd — kies eerst glas verwijderen.</p>
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Glaskeuze (windlast & veiligheid)</label>
+                                    <select name="glass_type" x-model="glassType" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2">
+                                        <template x-for="[gKey, gObj] in filteredGlassTypes" :key="gKey">
+                                            <option :value="gKey" x-text="gObj.label"></option>
+                                        </template>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Glaslatten</label>
+                                    <select name="glazing_bead" x-model="glazingBead" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2">
+                                        @foreach(\App\Services\CalculationRuleEngine::GLAZING_BEADS as $k => $lbl)<option value="{{ $k }}">{{ $lbl }}</option>@endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Onderlatten</label>
+                                    <select name="bottom_bead" x-model="bottomBead" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2">
+                                        @foreach(\App\Services\CalculationRuleEngine::BOTTOM_BEADS as $k => $lbl)<option value="{{ $k }}">{{ $lbl }}</option>@endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Opdeklatten</label>
+                                    <select name="cover_strip" x-model="coverStrip" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2">
+                                        @foreach(\App\Services\CalculationRuleEngine::COVER_STRIPS as $k => $lbl)<option value="{{ $k }}">{{ $lbl }}</option>@endforeach
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Ventilatieroosters</label>
+                                    <select name="ventilation_grille" x-model="ventilationGrille" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2">
+                                        @foreach(\App\Services\CalculationRuleEngine::VENTILATION_GRILLES as $k => $lbl)<option value="{{ $k }}">{{ $lbl }}</option>@endforeach
+                                    </select>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 sm:grid-cols-5 gap-3 text-xs items-end">
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Aantal</label>
+                                    <input type="number" name="quantity" x-model.number="quantity" min="1" required class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2 tabular-nums">
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Breedte (mm)</label>
+                                    <input type="number" name="width_mm" x-model.number="widthMm" min="150" required class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2 tabular-nums">
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Hoogte (mm)</label>
+                                    <input type="number" name="height_mm" x-model.number="heightMm" min="150" required class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2 tabular-nums">
+                                </div>
+                                <div class="col-span-2">
+                                    <label class="block text-gcn-muted mb-1">Maatstatus</label>
+                                    <select name="measurement_status" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2">
+                                        <option value="calculatiemaat">Calculatiemaat (opgenomen)</option>
+                                        <option value="indicatief_foto">Indicatieve fotomaat (nooit automatisch bestelmaat)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            {{-- Foto's & Opnamenotitie (§3: "en relevante foto's") --}}
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Opnamenotitie / Fotoreferentie</label>
+                                    <input type="text" name="photo_reference_note" placeholder="Bijv. Bovenlicht glas-in-lood of referentie kozijnstijl" class="w-full rounded-lg border border-gcn-border bg-white px-2.5 py-2">
+                                </div>
+                                <div>
+                                    <label class="block text-gcn-muted mb-1">Relevante foto bij element (optioneel)</label>
+                                    <input type="file" name="photo" accept="image/*" class="w-full text-xs text-gcn-muted pt-1">
+                                </div>
+                            </div>
+
+                            <div class="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-gcn-border text-xs">
+                                <div class="text-gcn-slate-light tabular-nums">
+                                    Werkelijke opp.: <strong x-text="actualArea.toFixed(3) + ' m²'"></strong> →
+                                    Factuuroppervlakte: <strong class="text-gcn-green-darker" x-text="billingArea.toFixed(3) + ' m²'"></strong>
+                                    <span x-show="minApplied" class="text-amber-700 ml-1">(min. {{ number_format((float) $project->priceList->min_billing_area_m2, 2, ',', '.') }} m²/ruit toegepast)</span>
+                                    <span x-show="safetyWarning" class="block text-red-600 font-medium mt-0.5" x-text="safetyWarning"></span>
+                                </div>
+                                <button type="submit" :disabled="allowedSolutions.length === 0"
+                                        class="px-4 py-2 rounded-lg bg-gcn-green-dark text-white font-semibold hover:bg-gcn-green-darker disabled:opacity-40 cursor-pointer">
+                                    Element opslaan
+                                </button>
+                            </div>
+                        </form>
+                    </div>
+
+                    {{-- Elementen rijen --}}
+                    <div class="divide-y divide-gcn-border">
+                        @forelse($project->elements as $el)
+                            @php
+                                $glassSpec = \App\Services\CalculationRuleEngine::GLASS_TYPES[$el->glass_type] ?? ['label' => $el->glass_type];
+                                $minApplied = $el->billing_area_m2 > ($el->actual_area_m2 + 0.001);
+                            @endphp
+                            <div class="px-6 py-4 space-y-2" x-data="{ editing: false }">
+                                <div class="flex flex-wrap items-start justify-between gap-4">
+                                    <div class="space-y-1">
+                                        <div class="flex flex-wrap items-center gap-2 text-sm">
+                                            <span class="font-bold text-gcn-slate">{{ $el->element_code }}</span>
+                                            <span class="font-medium text-gcn-slate">
+                                                {{ $el->quantity }}× {{ \App\Services\CalculationRuleEngine::ELEMENT_TYPES[$el->element_type] ?? $el->element_type }}
+                                                ({{ \App\Services\CalculationRuleEngine::EXISTING_SITUATIONS[$el->existing_situation] ?? $el->existing_situation }} → {{ \App\Services\CalculationRuleEngine::NEW_SOLUTIONS[$el->new_solution] ?? $el->new_solution }})
+                                            </span>
+                                            <span class="text-xs px-2 py-0.5 rounded-full bg-gcn-canvas border border-gcn-border {{ $el->measurement_status === 'indicatief_foto' ? 'text-amber-800 border-amber-300 bg-amber-50' : 'text-gcn-slate-light' }}">
+                                                {{ $el->measurementStatusMeta()['label'] }}
+                                            </span>
+                                        </div>
+                                        <div class="text-xs text-gcn-muted">
+                                            {{ $el->facade_location }}, {{ $el->floor_level }} •
+                                            Verwijderen: {{ \App\Services\CalculationRuleEngine::REMOVAL_ACTIONS[$el->removal_action] ?? $el->removal_action }} •
+                                            <strong>{{ $glassSpec['label'] }}</strong>
+                                        </div>
+                                        <div class="text-xs text-gcn-muted">
+                                            Glaslatten: {{ \App\Services\CalculationRuleEngine::GLAZING_BEADS[$el->glazing_bead] ?? $el->glazing_bead }} •
+                                            Onderlat: {{ \App\Services\CalculationRuleEngine::BOTTOM_BEADS[$el->bottom_bead] ?? $el->bottom_bead }}
+                                            @if($el->cover_strip !== 'geen') • Opdeklat: {{ \App\Services\CalculationRuleEngine::COVER_STRIPS[$el->cover_strip] }} @endif
+                                            @if($el->ventilation_grille !== 'geen') • <strong class="text-gcn-green-darker">Rooster: {{ \App\Services\CalculationRuleEngine::VENTILATION_GRILLES[$el->ventilation_grille] }}</strong> @endif
+                                        </div>
+                                        @if($el->safety_reason)
+                                            <div class="text-[11px] text-gcn-slate-light">Normering: {{ $el->safety_reason }}</div>
+                                        @endif
+                                        @if($el->photo_reference_note || $el->photo_path)
+                                            <div class="text-xs text-amber-800 flex items-center gap-2">
+                                                @if($el->photo_path)
+                                                    <a href="{{ asset('storage/'.$el->photo_path) }}" target="_blank" class="underline font-medium">Bekijk opnamefoto</a>
+                                                @endif
+                                                @if($el->photo_reference_note)
+                                                    <span>{{ $el->photo_reference_note }}</span>
+                                                @endif
+                                            </div>
+                                        @endif
+                                    </div>
+
+                                    <div class="text-right text-xs tabular-nums shrink-0 space-y-0.5">
+                                        <div class="font-semibold text-gcn-slate text-sm">€ {{ number_format((float) $el->line_total_excl_vat, 2, ',', '.') }}</div>
+                                        <div class="text-gcn-muted">
+                                            {{ $el->width_mm }} × {{ $el->height_mm }} mm •
+                                            Werkelijk {{ number_format((float) $el->actual_area_m2, 3, ',', '.') }} m² •
+                                            <strong class="{{ $minApplied ? 'text-amber-700' : 'text-gcn-slate' }}">Factuur {{ number_format((float) $el->billing_area_m2, 3, ',', '.') }} m²</strong>
+                                        </div>
+                                        <div class="pt-1 flex justify-end gap-3">
+                                            <button @click="editing = !editing" class="text-gcn-slate-light hover:text-gcn-slate font-medium cursor-pointer" x-text="editing ? 'Sluiten' : 'Wijzigen'"></button>
+                                            <form action="{{ route('projects.elements.destroy', [$project, $el]) }}" method="POST" onsubmit="return confirm('Element verwijderen?')">
+                                                @csrf @method('DELETE')
+                                                <button type="submit" class="text-gcn-muted hover:text-red-600 cursor-pointer">Verwijderen</button>
+                                            </form>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                @if($el->requires_reconfirmation)
+                                    <div class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 rounded-lg bg-red-50 border border-red-200 text-xs text-red-800">
+                                        <span><strong>Herbevestiging vereist (§3):</strong> {{ $el->reconfirmation_reason }}</span>
+                                        <form action="{{ route('projects.elements.reconfirm', [$project, $el]) }}" method="POST">
+                                            @csrf
+                                            <button type="submit" class="px-2.5 py-1 rounded bg-red-700 text-white font-semibold cursor-pointer">Afhankelijke keuzes bevestigen</button>
+                                        </form>
+                                    </div>
+                                @endif
+
+                                {{-- Inline bewerken met duidelijke veldlabels --}}
+                                <form x-show="editing" x-cloak action="{{ route('projects.elements.update', [$project, $el]) }}" method="POST"
+                                      class="mt-2 p-4 rounded-xl bg-gcn-canvas border border-gcn-border grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
+                                    @csrf @method('PUT')
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Ligging</label>
+                                        <select name="facade_location" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(['Voorgevel', 'Achtergevel', 'Zijgevel links', 'Zijgevel rechts', 'Dak'] as $loc)<option @selected($el->facade_location === $loc)>{{ $loc }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Verdieping</label>
+                                        <select name="floor_level" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(['Begane grond', '1e verdieping', '2e verdieping', '3e verdieping+'] as $fl)<option @selected($el->floor_level === $fl)>{{ $fl }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Kozijn/Raam/Deur</label>
+                                        <select name="element_type" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(\App\Services\CalculationRuleEngine::ELEMENT_TYPES as $k => $lbl)<option value="{{ $k }}" @selected($el->element_type === $k)>{{ $lbl }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Bestaande situatie</label>
+                                        <select name="existing_situation" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(\App\Services\CalculationRuleEngine::EXISTING_SITUATIONS as $k => $lbl)<option value="{{ $k }}" @selected($el->existing_situation === $k)>{{ $lbl }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Verwijderen</label>
+                                        <select name="removal_action" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(\App\Services\CalculationRuleEngine::REMOVAL_ACTIONS as $k => $lbl)<option value="{{ $k }}" @selected($el->removal_action === $k)>{{ $lbl }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Nieuwe situatie</label>
+                                        <select name="new_solution" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(\App\Services\CalculationRuleEngine::NEW_SOLUTIONS as $k => $lbl)<option value="{{ $k }}" @selected($el->new_solution === $k)>{{ $lbl }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div class="sm:col-span-2">
+                                        <label class="text-gcn-muted block mb-0.5">Glaskeuze</label>
+                                        <select name="glass_type" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(\App\Services\CalculationRuleEngine::GLASS_TYPES as $k => $gObj)<option value="{{ $k }}" @selected($el->glass_type === $k)>{{ $gObj['label'] }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Glaslatten</label>
+                                        <select name="glazing_bead" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(\App\Services\CalculationRuleEngine::GLAZING_BEADS as $k => $lbl)<option value="{{ $k }}" @selected($el->glazing_bead === $k)>{{ $lbl }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Onderlat</label>
+                                        <select name="bottom_bead" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(\App\Services\CalculationRuleEngine::BOTTOM_BEADS as $k => $lbl)<option value="{{ $k }}" @selected($el->bottom_bead === $k)>{{ $lbl }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Opdeklat</label>
+                                        <select name="cover_strip" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(\App\Services\CalculationRuleEngine::COVER_STRIPS as $k => $lbl)<option value="{{ $k }}" @selected($el->cover_strip === $k)>{{ $lbl }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Ventilatierooster</label>
+                                        <select name="ventilation_grille" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                            @foreach(\App\Services\CalculationRuleEngine::VENTILATION_GRILLES as $k => $lbl)<option value="{{ $k }}" @selected($el->ventilation_grille === $k)>{{ $lbl }}</option>@endforeach
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Aantal</label>
+                                        <input type="number" name="quantity" value="{{ $el->quantity }}" min="1" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Breedte (mm)</label>
+                                        <input type="number" name="width_mm" value="{{ $el->width_mm }}" min="150" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                    </div>
+                                    <div>
+                                        <label class="text-gcn-muted block mb-0.5">Hoogte (mm)</label>
+                                        <input type="number" name="height_mm" value="{{ $el->height_mm }}" min="150" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                                    </div>
+                                    <div class="flex items-end">
+                                        <button type="submit" class="w-full rounded-lg bg-gcn-green-dark text-white font-semibold py-1.5 cursor-pointer">Wijziging opslaan</button>
+                                    </div>
+                                </form>
+                            </div>
+                        @empty
+                            <div class="p-8 text-center text-sm text-gcn-muted">Nog geen elementen opgenomen.</div>
+                        @endforelse
+                    </div>
+                </div>
+            </div>
+
+            {{-- Rechterkolom: Begroting, Offerteversies & Projectgegevens bewerken --}}
+            <div class="space-y-5">
+                <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-3">
+                    <h3 class="font-semibold text-gcn-slate text-sm">Begroting & BTW-splitsing</h3>
+                    <dl class="space-y-2 text-xs tabular-nums">
+                        <div class="flex justify-between text-gcn-slate-light"><dt>Materiaal ({{ number_format($totals['total_billing_m2'], 2, ',', '.') }} m² factuur)</dt><dd>€ {{ number_format($totals['subtotal_material'], 2, ',', '.') }}</dd></div>
+                        <div class="flex justify-between text-gcn-slate-light"><dt>Arbeid ({{ number_format($totals['total_hours'], 1, ',', '.') }} uur)</dt><dd>€ {{ number_format($totals['subtotal_labor'], 2, ',', '.') }}</dd></div>
+                        <div class="flex justify-between text-gcn-slate-light"><dt>Reiskosten ({{ $project->distance_km }} km × 2 + voorrijden)</dt><dd>€ {{ number_format($totals['travel_cost'], 2, ',', '.') }}</dd></div>
+                        <div class="flex justify-between text-gcn-slate-light"><dt>Materieelkosten</dt><dd>€ {{ number_format($totals['equipment_cost'], 2, ',', '.') }}</dd></div>
+                        <div class="flex justify-between text-gcn-slate-light"><dt>Marge ({{ number_format($totals['margin_pct'], 1, ',', '.') }}%)</dt><dd>€ {{ number_format($totals['margin_amount'], 2, ',', '.') }}</dd></div>
+                        <div class="flex justify-between pt-2.5 border-t border-gcn-border font-semibold text-gcn-slate"><dt>Totaal excl. BTW</dt><dd>€ {{ number_format($totals['total_excl_vat'], 2, ',', '.') }}</dd></div>
+                        @if($totals['vat_9_amount'] > 0)
+                            <div class="flex justify-between text-gcn-green-darker"><dt>BTW 9% (arbeid woning &gt; 2jr / monument)</dt><dd>€ {{ number_format($totals['vat_9_amount'], 2, ',', '.') }}</dd></div>
+                        @endif
+                        <div class="flex justify-between text-gcn-muted"><dt>BTW 21% ({{ $totals['vat_rules']['labor'] == 9 ? 'materiaal & materieel' : 'arbeid & materiaal' }})</dt><dd>€ {{ number_format($totals['vat_21_amount'], 2, ',', '.') }}</dd></div>
+                        <div class="flex justify-between pt-3 border-t border-gcn-border text-base font-bold text-gcn-slate">
+                            <dt>Totaal incl. BTW</dt>
+                            <dd class="text-gcn-green-darker">€ {{ number_format($totals['total_incl_vat'], 2, ',', '.') }}</dd>
+                        </div>
+                    </dl>
+                </div>
+
+                <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-3">
+                    <div>
+                        <h3 class="font-semibold text-gcn-slate text-sm">Offerteversies (prijsbehoud §3)</h3>
+                        <p class="text-[11px] text-gcn-muted mt-0.5">Bestaande offertes behouden hun gebruikte prijslijst en versie bij latere prijswijzigingen.</p>
+                    </div>
+                    <div class="space-y-2 text-xs">
+                        @foreach($project->versions as $ver)
+                            <div class="p-3 rounded-lg {{ $ver->is_approved ? 'bg-gcn-green-soft border border-gcn-green-border' : 'bg-gcn-canvas border border-gcn-border' }}">
+                                <div class="flex justify-between font-semibold">
+                                    <span>v{{ $ver->version_number }} • {{ $ver->price_list_code }}</span>
+                                    <span class="tabular-nums">€ {{ number_format((float) $ver->total_incl_vat, 2, ',', '.') }}</span>
+                                </div>
+                                <div class="flex justify-between items-center mt-1 text-gcn-muted">
+                                    <span class="truncate pr-2">{{ $ver->is_approved ? 'Goedgekeurde opdracht' : $ver->label }}</span>
+                                    <a href="{{ route('projects.print-offer', [$project, $ver]) }}" target="_blank" class="text-gcn-green-darker font-medium hover:underline shrink-0">PDF</a>
+                                </div>
+                            </div>
+                        @endforeach
+                    </div>
+
+                    <form action="{{ route('projects.versions.store', $project) }}" method="POST" class="pt-3 border-t border-gcn-border space-y-2.5 text-xs">
+                        @csrf
+                        <input type="text" name="label" required placeholder="Omschrijving nieuwe versie (bijv. v{{ $project->versions->count() + 1 }})" class="w-full rounded-lg border border-gcn-border px-3 py-2">
+                        <label class="flex items-center gap-2 text-gcn-slate-light">
+                            <input type="checkbox" name="approve" value="1" class="rounded text-gcn-green-dark">
+                            Goedkeuren als opdracht & werkpakket maken
+                        </label>
+                        <button type="submit" class="w-full py-2 rounded-lg bg-gcn-slate text-white font-semibold hover:bg-gcn-slate-dark cursor-pointer">
+                            Offerteversie vastleggen
+                        </button>
+                    </form>
+                </div>
+
+                {{-- Projectgegevens bewerken --}}
+                <div class="bg-white rounded-xl border border-gcn-border overflow-hidden">
+                    <button @click="showSettings = !showSettings" type="button" class="w-full px-6 py-3.5 flex items-center justify-between text-xs font-semibold text-gcn-slate hover:bg-gcn-canvas cursor-pointer">
+                        <span>Projectgegevens & materieel wijzigen</span>
+                        <span x-text="showSettings ? '−' : '+'"></span>
+                    </button>
+                    <form x-show="showSettings" x-cloak action="{{ route('projects.update', $project) }}" method="POST" class="px-6 pb-5 pt-3 border-t border-gcn-border space-y-3 text-xs">
+                        @csrf @method('PUT')
+                        <div>
+                            <label class="text-gcn-muted block mb-1">Omschrijving</label>
+                            <input type="text" name="title" value="{{ $project->title }}" required class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-gcn-muted block mb-1">Adres</label>
+                                <input type="text" name="site_address" value="{{ $project->site_address }}" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                            </div>
+                            <div>
+                                <label class="text-gcn-muted block mb-1">Plaats</label>
+                                <input type="text" name="site_city" value="{{ $project->site_city }}" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-gcn-muted block mb-1">Objecttype (BTW)</label>
+                            <select name="object_type" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                                @foreach(\App\Models\Project::OBJECT_TYPES as $k => $lbl)<option value="{{ $k }}" @selected($project->object_type === $k)>{{ $lbl }}</option>@endforeach
+                            </select>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-gcn-muted block mb-1">Windlastgebied</label>
+                                <select name="wind_zone" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                                    @foreach(['I', 'II', 'III'] as $wz)<option value="{{ $wz }}" @selected($project->wind_zone === $wz)>Gebied {{ $wz }}</option>@endforeach
+                                </select>
+                            </div>
+                            <div>
+                                <label class="text-gcn-muted block mb-1">Gebouwhoogte (m)</label>
+                                <input type="number" step="0.1" name="building_height_m" value="{{ $project->building_height_m }}" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                            </div>
+                            <div>
+                                <label class="text-gcn-muted block mb-1">Afstand (km)</label>
+                                <input type="number" name="distance_km" value="{{ $project->distance_km }}" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                            </div>
+                            <div>
+                                <label class="text-gcn-muted block mb-1">Marge (%)</label>
+                                <input type="number" step="0.5" name="margin_pct" value="{{ $project->margin_pct }}" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <div>
+                                <label class="text-gcn-muted block mb-1">Calculatiedatum</label>
+                                <input type="date" name="calculation_date" value="{{ $project->calculation_date->format('Y-m-d') }}" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                            </div>
+                            <div>
+                                <label class="text-gcn-muted block mb-1">Uitvoeringsdatum</label>
+                                <input type="date" name="agreed_execution_date" value="{{ $project->agreed_execution_date?->format('Y-m-d') }}" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-gcn-muted block mb-1">Bereikbaarheid</label>
+                            <input type="text" name="accessibility_notes" value="{{ $project->accessibility_notes }}" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                        </div>
+                        <div>
+                            <label class="text-gcn-muted block mb-1">Benodigd materieel</label>
+                            <div class="grid grid-cols-2 gap-1.5">
+                                @foreach(\App\Services\CalculationRuleEngine::EQUIPMENT_OPTIONS as $eqK => $eqLbl)
+                                    <label class="inline-flex items-center gap-1.5">
+                                        <input type="checkbox" name="required_equipment[]" value="{{ $eqK }}" @checked(in_array($eqK, $project->required_equipment ?? [], true))>
+                                        <span>{{ $eqLbl }}</span>
+                                    </label>
+                                @endforeach
+                            </div>
+                        </div>
+                        <div>
+                            <label class="text-gcn-muted block mb-1">Status</label>
+                            <select name="status" class="w-full rounded-lg border border-gcn-border px-2.5 py-1.5">
+                                @foreach(\App\Models\Project::STATUSES as $k => $meta)<option value="{{ $k }}" @selected($project->status === $k)>{{ $meta['label'] }}</option>@endforeach
+                            </select>
+                        </div>
+                        <button type="submit" class="w-full py-2 rounded-lg bg-gcn-slate text-white font-semibold cursor-pointer">Opslaan & herberekenen</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ==================== TAB 2: WERKVOORBEREIDING & WERKPAKKET (§4) ==================== --}}
+    @if($activeTab === 'werkvoorbereiding')
+        <div class="space-y-5">
+            {{-- Samenvatting Werkpakket conform alle eisen uit §4 --}}
+            <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 text-xs">
+                <div class="bg-white rounded-xl border border-gcn-border p-4">
+                    <span class="text-gcn-muted block">Gekozen offerteversie</span>
+                    <strong class="text-sm text-gcn-slate mt-1 block">
+                        {{ $approvedVersion ? 'v'.$approvedVersion->version_number.' ('.$approvedVersion->price_list_code.')' : 'v'.$project->active_version_number.' (nog niet vergrendeld)' }}
+                    </strong>
+                </div>
+                <div class="bg-white rounded-xl border border-gcn-border p-4">
+                    <span class="text-gcn-muted block">Geraamde uren & Aantallen</span>
+                    <strong class="text-sm text-gcn-slate mt-1 block tabular-nums">{{ number_format($totals['total_hours'], 2, ',', '.') }} uur • {{ $project->elements->sum('quantity') }} ruiten</strong>
+                </div>
+                <div class="bg-white rounded-xl border border-gcn-border p-4">
+                    <span class="text-gcn-muted block">Benodigd materieel</span>
+                    <strong class="text-sm text-gcn-slate mt-1 block">
+                        {{ implode(', ', array_map(fn($k) => \App\Services\CalculationRuleEngine::EQUIPMENT_OPTIONS[$k] ?? $k, $project->required_equipment ?? [])) ?: 'Standaard uitrusting' }}
+                    </strong>
+                </div>
+                <div class="bg-white rounded-xl border border-gcn-border p-4">
+                    <span class="text-gcn-muted block">Bereikbaarheid</span>
+                    <strong class="text-xs text-gcn-slate mt-1 block">{{ $project->accessibility_notes ?: 'Standaard bereikbaar' }}</strong>
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-gcn-border overflow-hidden">
+                <div class="px-6 py-4 border-b border-gcn-border flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                        <h3 class="font-semibold text-gcn-slate text-sm">Werkpakket: Calculatiematen vs. Gecontroleerde Bestelmaten (§4)</h3>
+                        <p class="text-xs text-gcn-muted mt-0.5">Indicatieve fotomaten worden nooit automatisch definitieve bestelmaten. Bevestig per element de gecontroleerde bestelmaat vóór bestelling.</p>
+                    </div>
+                    <form action="{{ route('orders.generate', $project) }}" method="POST" class="flex items-center gap-2">
+                        @csrf
+                        <input type="date" name="requested_delivery_date" value="{{ now()->addDays(7)->format('Y-m-d') }}" class="rounded-lg border border-gcn-border px-2.5 py-1.5 text-xs">
+                        <button type="submit" class="px-4 py-2 rounded-lg bg-gcn-green-dark text-white text-xs font-semibold hover:bg-gcn-green-darker cursor-pointer">
+                            Bestelvoorstellen per leverancier genereren
+                        </button>
+                    </form>
+                </div>
+                <div class="overflow-x-auto">
+                    <table class="w-full text-xs text-left">
+                        <thead class="bg-gcn-canvas/50 text-gcn-muted border-b border-gcn-border">
+                            <tr>
+                                <th class="px-6 py-3 font-medium">Element, Glassamenstelling & Montagewijze</th>
+                                <th class="px-4 py-3 font-medium">Materialen (latten/rooster)</th>
+                                <th class="px-4 py-3 font-medium">Calculatiemaat</th>
+                                <th class="px-4 py-3 font-medium">Status</th>
+                                <th class="px-6 py-3 font-medium">Gecontroleerde bestelmaat (mm)</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-gcn-border">
+                            @foreach($project->elements as $el)
+                                <tr>
+                                    <td class="px-6 py-4">
+                                        <div class="font-semibold text-gcn-slate">{{ $el->element_code }} ({{ $el->quantity }}×) — {{ $el->facade_location }}, {{ $el->floor_level }}</div>
+                                        <div class="text-gcn-slate-light mt-0.5">{{ \App\Services\CalculationRuleEngine::GLASS_TYPES[$el->glass_type]['label'] ?? $el->glass_type }}</div>
+                                        <div class="text-gcn-muted mt-0.5">{{ $el->mounting_method }} • Leverancier: {{ $el->supplier_name }}</div>
+                                    </td>
+                                    <td class="px-4 py-4 text-gcn-muted">
+                                        <div>{{ \App\Services\CalculationRuleEngine::GLAZING_BEADS[$el->glazing_bead] ?? $el->glazing_bead }}</div>
+                                        <div>{{ \App\Services\CalculationRuleEngine::BOTTOM_BEADS[$el->bottom_bead] ?? $el->bottom_bead }}</div>
+                                        @if($el->ventilation_grille !== 'geen')
+                                            <div class="text-gcn-green-darker font-medium">{{ \App\Services\CalculationRuleEngine::VENTILATION_GRILLES[$el->ventilation_grille] }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="px-4 py-4 tabular-nums text-gcn-slate-light">{{ $el->width_mm }} × {{ $el->height_mm }} mm</td>
+                                    <td class="px-4 py-4">
+                                        <span class="inline-flex items-center gap-1.5 font-medium {{ $el->measurement_status === 'bestelmaat_gecontroleerd' ? 'text-gcn-green-darker' : ($el->measurement_status === 'indicatief_foto' ? 'text-amber-700' : 'text-gcn-slate-light') }}">
+                                            <span class="w-1.5 h-1.5 rounded-full {{ $el->measurement_status === 'bestelmaat_gecontroleerd' ? 'bg-gcn-green' : ($el->measurement_status === 'indicatief_foto' ? 'bg-amber-500' : 'bg-gcn-ice') }}"></span>
+                                            {{ $el->measurementStatusMeta()['label'] }}
+                                        </span>
+                                        @if($el->measurement_confirmed_by)
+                                            <div class="text-[11px] text-gcn-muted mt-0.5">Bevestigd door {{ $el->measurement_confirmed_by }}</div>
+                                        @endif
+                                    </td>
+                                    <td class="px-6 py-4">
+                                        <form action="{{ route('projects.elements.confirm-measurement', [$project, $el]) }}" method="POST" class="flex items-center gap-2">
+                                            @csrf
+                                            <input type="number" name="order_width_mm" value="{{ $el->order_width_mm ?? max(150, $el->width_mm - 6) }}" class="w-20 rounded-lg border border-gcn-border px-2 py-1.5 tabular-nums" required>
+                                            <span class="text-gcn-muted">×</span>
+                                            <input type="number" name="order_height_mm" value="{{ $el->order_height_mm ?? max(150, $el->height_mm - 6) }}" class="w-20 rounded-lg border border-gcn-border px-2 py-1.5 tabular-nums" required>
+                                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-gcn-slate text-white font-semibold hover:bg-gcn-slate-dark cursor-pointer">Bevestig</button>
+                                        </form>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    @endif
+
+    {{-- ==================== TAB 3: BESTELLINGEN ==================== --}}
+    @if($activeTab === 'bestellingen')
+        <div class="space-y-4">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <p class="text-sm text-gcn-muted">Materiaalstatus: <strong class="text-gcn-slate">{{ $mat['label'] }}</strong> (herhaalde verwerking maakt geen dubbele bestelling aan)</p>
+                <form action="{{ route('orders.generate', $project) }}" method="POST" class="flex items-center gap-2">
+                    @csrf
+                    <input type="date" name="requested_delivery_date" value="{{ now()->addDays(7)->format('Y-m-d') }}" class="rounded-lg border border-gcn-border bg-white px-2.5 py-1.5 text-xs">
+                    <button type="submit" class="px-3.5 py-2 rounded-lg bg-gcn-green-dark text-white text-xs font-semibold hover:bg-gcn-green-darker cursor-pointer">
+                        + Genereer bestelvoorstel
+                    </button>
+                </form>
+            </div>
+            @forelse($project->supplierOrders as $order)
+                @include('orders.partials.order-card', ['order' => $order])
+            @empty
+                <div class="bg-white rounded-xl border border-gcn-border p-10 text-center text-sm text-gcn-muted">
+                    Nog geen bestellingen. Controleer eerst de bestelmaten onder <strong>Werkvoorbereiding & Werkpakket</strong>.
+                </div>
+            @endforelse
+        </div>
+    @endif
+
+    {{-- ==================== TAB 4: UITVOERING & NACALCULATIE ==================== --}}
+    @if($activeTab === 'uitvoering')
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-semibold text-gcn-slate text-sm">Nacalculatie: Begroting vs. Werkelijke kosten (§2 & §5)</h3>
+                    <a href="{{ route('execution.index', ['project_id' => $project->id]) }}" class="text-xs font-medium text-gcn-green-darker hover:underline">Open Uitvoering (Werkpakket) →</a>
+                </div>
+                <table class="w-full text-xs tabular-nums">
+                    <thead class="text-gcn-muted border-b border-gcn-border">
+                        <tr><th class="py-2 text-left font-medium">Post</th><th class="py-2 text-right font-medium">Begroting (Offerte)</th><th class="py-2 text-right font-medium">Werkelijk (Uitvoering)</th></tr>
+                    </thead>
+                    <tbody class="divide-y divide-gcn-border">
+                        <tr><td class="py-2.5">Uren uitvoering</td><td class="py-2.5 text-right">{{ number_format($nacalculatie['budget_hours'], 2, ',', '.') }} uur</td><td class="py-2.5 text-right font-semibold">{{ number_format($nacalculatie['actual_hours'], 2, ',', '.') }} uur</td></tr>
+                        <tr><td class="py-2.5">Materiaal & inkoop</td><td class="py-2.5 text-right">€ {{ number_format($nacalculatie['budget_material'], 2, ',', '.') }}</td><td class="py-2.5 text-right">€ {{ number_format(($nacalculatie['ordered_material'] ?: $nacalculatie['budget_material']) + $nacalculatie['extra_material'], 2, ',', '.') }}</td></tr>
+                        <tr><td class="py-2.5">Meerwerk</td><td class="py-2.5 text-right">€ 0,00</td><td class="py-2.5 text-right text-gcn-green-darker font-semibold">+ € {{ number_format($nacalculatie['extra_work_revenue'], 2, ',', '.') }}</td></tr>
+                        <tr class="font-semibold text-gcn-slate"><td class="py-3">Gerealiseerde brutomarge</td><td colspan="2" class="py-3 text-right text-gcn-green-darker">€ {{ number_format($nacalculatie['actual_margin_euro'], 2, ',', '.') }} ({{ $nacalculatie['actual_margin_pct'] }}%)</td></tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-4">
+                <div class="flex items-center justify-between">
+                    <h3 class="font-semibold text-gcn-slate text-sm">Planning & Registraties door medewerkers</h3>
+                    <a href="{{ route('planning.index') }}" class="text-xs font-medium text-gcn-green-darker hover:underline">Personeelsplanning →</a>
+                </div>
+                @forelse($project->executionLogs as $log)
+                    <div class="text-xs pb-3 border-b border-gcn-border last:border-0">
+                        <div class="flex justify-between font-medium text-gcn-slate">
+                            <span>{{ \App\Models\ExecutionLog::TYPES[$log->log_type] ?? $log->log_type }} • {{ $log->user?->name }}</span>
+                            <span class="text-gcn-muted">{{ $log->work_date->format('d-m-Y') }}</span>
+                        </div>
+                        <p class="text-gcn-muted mt-0.5">{{ $log->description }}</p>
+                    </div>
+                @empty
+                    <p class="text-xs text-gcn-muted">Nog geen uitvoering geregistreerd.</p>
+                @endforelse
+            </div>
+        </div>
+    @endif
+
+    {{-- ==================== TAB 5: ROBAWS & HISTORIE ==================== --}}
+    @if($activeTab === 'robaws')
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-4">
+                <h3 class="font-semibold text-gcn-slate text-sm">Robaws synchronisatie (§7)</h3>
+                <p class="text-xs text-gcn-muted">Project-, offerte- en elementnummers ({{ $project->elements->pluck('element_code')->implode(', ') ?: 'nog geen' }}) blijven 1-op-1 bij elkaar.</p>
+                <div class="flex flex-wrap gap-2">
+                    @foreach(['offerte' => 'Sync Offerte', 'project' => 'Sync Project', 'inkoop' => 'Sync Inkoop', 'uren' => 'Sync Uren'] as $eType => $eLbl)
+                        <form action="{{ route('robaws.sync') }}" method="POST">
+                            @csrf
+                            <input type="hidden" name="project_id" value="{{ $project->id }}">
+                            <input type="hidden" name="entity_type" value="{{ $eType }}">
+                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-gcn-green-dark text-white text-xs font-semibold hover:bg-gcn-green-darker cursor-pointer">{{ $eLbl }}</button>
+                        </form>
+                    @endforeach
+                    <form action="{{ route('robaws.sync') }}" method="POST">
+                        @csrf
+                        <input type="hidden" name="project_id" value="{{ $project->id }}">
+                        <input type="hidden" name="entity_type" value="offerte">
+                        <input type="hidden" name="simulate_failure" value="1">
+                        <button type="submit" class="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-red-700 text-xs font-medium hover:bg-red-50 cursor-pointer">Simuleer storing</button>
+                    </form>
+                </div>
+                <div class="space-y-2 pt-2 text-xs">
+                    @forelse($project->robawsSyncLogs as $sLog)
+                        <div class="p-3 rounded-lg bg-gcn-canvas border border-gcn-border flex items-center justify-between gap-3">
+                            <div>
+                                <div class="font-semibold text-gcn-slate">{{ strtoupper($sLog->entity_type) }} {{ $sLog->robaws_reference ? '• '.$sLog->robaws_reference : '' }}</div>
+                                <div class="text-gcn-muted mt-0.5">{{ $sLog->status === 'fout' ? $sLog->error_message : 'Gesynchroniseerd zonder dubbele records (poging #'.$sLog->attempts.')' }}</div>
+                            </div>
+                            @if($sLog->status === 'fout')
+                                <form action="{{ route('robaws.retry', $sLog) }}" method="POST">@csrf<button type="submit" class="px-2.5 py-1 rounded bg-red-600 text-white font-semibold cursor-pointer">Herverwerken</button></form>
+                            @endif
+                        </div>
+                    @empty
+                        <p class="text-gcn-muted">Nog niet gesynchroniseerd.</p>
+                    @endforelse
+                </div>
+            </div>
+
+            <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-3">
+                <h3 class="font-semibold text-gcn-slate text-sm">Wijzigingshistorie (§9)</h3>
+                <div class="space-y-2.5 text-xs">
+                    @forelse($project->auditLogs as $audit)
+                        <div class="pb-2.5 border-b border-gcn-border last:border-0">
+                            <div class="flex justify-between text-gcn-muted">
+                                <strong class="text-gcn-slate font-medium">{{ $audit->user_name }} ({{ $audit->user_role }})</strong>
+                                <span>{{ $audit->created_at->format('d-m-Y H:i') }}</span>
+                            </div>
+                            <p class="text-gcn-slate-light mt-0.5">{{ $audit->summary }}</p>
+                        </div>
+                    @empty
+                        <p class="text-gcn-muted">Geen wijzigingen geregistreerd.</p>
+                    @endforelse
+                </div>
+            </div>
+        </div>
+    @endif
+</div>
+
+<script>
+function elementRuleForm(rules, minBillingM2, windZone, buildingHeightM) {
+    return {
+        rules, minBillingM2, windZone, buildingHeightM,
+        elementType: 'kozijn', existingSituation: 'enkel_glas', removalAction: 'geen', newSolution: 'voorzetraam',
+        glassType: 'voorzet_enkel_4', glazingBead: 'alu_kliklijst', bottomBead: 'geen',
+        coverStrip: 'geen', ventilationGrille: 'geen', floorLevel: 'Begane grond',
+        quantity: 1, widthMm: 620, heightMm: 780,
+
+        get allowedSolutions() { return (this.rules.allowed_matrix[this.elementType] || {})[this.removalAction] || []; },
+        get filteredGlassTypes() {
+            const entries = Object.entries(this.rules.glass_types);
+            return this.newSolution === 'voorzetraam' ? entries.filter(([k]) => k.startsWith('voorzet_')) : entries.filter(([k]) => !k.startsWith('voorzet_'));
+        },
+        get ruleHint() {
+            if (this.elementType === 'kozijn' && this.removalAction === 'geen') return 'Keuzeregel (§3): bij Kozijn en Geen glas verwijderen is alleen Voorzetraam beschikbaar.';
+            if (this.elementType === 'raam' && this.removalAction === 'geen') return 'Keuzeregel (§3): bij Raam en Geen glas verwijderen zijn Voorzetraam en Nieuw uitzetraam beschikbaar.';
+            return '';
+        },
+        get paneArea() { return (Number(this.widthMm || 0) / 1000) * (Number(this.heightMm || 0) / 1000); },
+        get actualArea() { return this.paneArea * Math.max(1, Number(this.quantity || 1)); },
+        get minPerPane() { const g = this.rules.glass_types[this.glassType]; return (g && g.is_insulating) ? this.minBillingM2 : 0.50; },
+        get billingArea() { return Math.max(this.paneArea, this.minPerPane) * Math.max(1, Number(this.quantity || 1)); },
+        get minApplied() { return this.paneArea > 0 && this.paneArea < this.minPerPane; },
+        get safetyWarning() {
+            const g = this.rules.glass_types[this.glassType];
+            if (!g) return '';
+            const needsSafety = this.elementType === 'deur' || this.elementType === 'schuifpui'
+                || (this.floorLevel !== 'Begane grond' && (this.heightMm >= 1600 || this.paneArea >= 2.2))
+                || (this.windZone === 'I' && (this.buildingHeightM >= 10 || this.paneArea >= 2.0));
+            return (needsSafety && !g.is_safety) ? 'Let op: volgens tabel windlast/hoogte/veiligheid is gelaagd veiligheidsglas (33.1 of 44.2) vereist.' : '';
+        },
+        onExistingChange() {
+            if (this.existingSituation === 'geen_glas') this.removalAction = 'geen';
+            else if (this.existingSituation === 'enkel_glas') this.removalAction = 'enkel_verwijderen';
+            else this.removalAction = 'isolatie_verwijderen';
+            this.onPrimaryChange();
+        },
+        onPrimaryChange() {
+            const allowed = this.allowedSolutions;
+            if (allowed.length > 0 && !allowed.includes(this.newSolution)) this.newSolution = allowed[0];
+            this.applySolutionDefaults();
+        },
+        applySolutionDefaults() {
+            if (this.newSolution === 'voorzetraam') {
+                this.glassType = this.elementType === 'deur' ? 'voorzet_gelaagd_331' : 'voorzet_enkel_4';
+                this.glazingBead = 'alu_kliklijst'; this.bottomBead = 'geen'; this.coverStrip = 'geen'; this.ventilationGrille = 'geen';
+            } else if (this.newSolution === 'nieuw_uitzetraam') {
+                this.glassType = 'hrpp_std'; this.glazingBead = 'hardhout_afgelakt'; this.bottomBead = 'neuslat_alu'; this.coverStrip = 'geen'; this.ventilationGrille = 'ducotop_60';
+            } else {
+                this.glassType = (this.elementType === 'deur' || this.elementType === 'schuifpui') ? 'hrpp_331_331' : 'hrpp_std';
+                this.glazingBead = 'meranti_gegrond'; this.bottomBead = 'neuslat_alu';
+                this.coverStrip = this.removalAction === 'stopverf_uitkappen' ? 'opdeklat_22x45' : 'geen';
+            }
+        }
+    };
+}
+</script>
+@endsection

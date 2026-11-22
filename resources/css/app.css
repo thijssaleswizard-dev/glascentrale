@@ -1,0 +1,52 @@
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+
+@theme {
+    --font-sans: 'Open Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+
+    /* Glas Centrale Noord officiële huisstijlkleuren (glascentralenoord.nl) — rustig & gebalanceerd */
+    --color-gcn-green: #3ec916;
+    --color-gcn-green-dark: #2ea80d;
+    --color-gcn-green-darker: #227c09;
+    --color-gcn-green-soft: #f2fbf0;
+    --color-gcn-green-border: #c9efbe;
+
+    --color-gcn-slate: #373a41;
+    --color-gcn-slate-dark: #23262b;
+    --color-gcn-slate-light: #52565f;
+    --color-gcn-muted: #7b8089;
+    --color-gcn-border: #e5e8ec;
+    --color-gcn-canvas: #f8f9fb;
+
+    --color-gcn-ice: #94c2e3;
+    --color-gcn-ice-muted: #afc5d2;
+    --color-gcn-ice-soft: #f3f8fc;
+}
+
+@layer base {
+    body {
+        background-color: var(--color-gcn-canvas);
+        color: var(--color-gcn-slate);
+        font-feature-settings: "tnum" 1;
+        -webkit-font-smoothing: antialiased;
+    }
+
+    [x-cloak] {
+        display: none !important;
+    }
+}
+
+.tabular-nums {
+    font-variant-numeric: tabular-nums;
+}
+
+@media print {
+    .no-print {
+        display: none !important;
+    }
+    body {
+        background: #ffffff !important;
+    }
+}

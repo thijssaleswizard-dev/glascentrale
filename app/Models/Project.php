@@ -1,0 +1,148 @@
+<?php
+
+namespace App\Models;
+
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+
+class Project extends Model
+{
+    protected $guarded = [];
+
+    protected function casts(): array
+    {
+        return [
+            'calculation_date' => 'date',
+            'agreed_execution_date' => 'date',
+            'work_package_generated_at' => 'datetime',
+            'required_equipment' => 'array',
+            'building_height_m' => 'decimal:2',
+            'margin_pct' => 'decimal:2',
+        ];
+    }
+
+    public const STATUSES = [
+        'aanvraag' => ['label' => 'Aanvraag', 'step' => 1, 'color' => 'bg-slate-100 text-slate-700 border-slate-200'],
+        'calculatie' => ['label' => 'In calculatie', 'step' => 2, 'color' => 'bg-sky-50 text-sky-800 border-sky-200'],
+        'offerte_verstuurd' => ['label' => 'Offerte verstuurd', 'step' => 2, 'color' => 'bg-amber-50 text-amber-800 border-amber-200'],
+        'opdracht' => ['label' => 'Opdracht verleend', 'step' => 3, 'color' => 'bg-gcn-green-soft text-gcn-green-darker border-gcn-green-border'],
+        'werkvoorbereiding' => ['label' => 'Werkvoorbereiding', 'step' => 3, 'color' => 'bg-indigo-50 text-indigo-800 border-indigo-200'],
+        'besteld' => ['label' => 'Materiaal besteld', 'step' => 4, 'color' => 'bg-purple-50 text-purple-800 border-purple-200'],
+        'ingepland' => ['label' => 'Ingepland', 'step' => 5, 'color' => 'bg-cyan-50 text-cyan-800 border-cyan-200'],
+        'in_uitvoering' => ['label' => 'In uitvoering', 'step' => 5, 'color' => 'bg-emerald-50 text-emerald-800 border-emerald-200'],
+        'gereed' => ['label' => 'Gereed / Nacalculatie', 'step' => 6, 'color' => 'bg-gcn-slate text-white border-gcn-slate'],
+    ];
+
+    public const OBJECT_TYPES = [
+        'woning_oud' => 'Woning (> 2 jaar) — 9% arbeid / 21% materiaal',
+        'woning_nieuw' => 'Woning nieuwbouw (< 2 jaar) — 21% BTW',
+        'utiliteit' => 'Utiliteit / Zakelijk — 21% BTW',
+        'monument' => 'Monumentaal pand — 9% arbeid / 21% materiaal',
+    ];
+
+    public const WIND_ZONES = [
+        'I' => 'Gebied I (Kust / Waddengebied — hoogste windlast)',
+        'II' => 'Gebied II (Groningen / Noord-Nederland — verhoogd)',
+        'III' => 'Gebied III (Binnenland — standaard)',
+    ];
+
+    public function customer(): BelongsTo
+    {
+        return $this->belongsTo(Customer::class);
+    }
+
+    public function priceList(): BelongsTo
+    {
+        return $this->belongsTo(PriceList::class);
+    }
+
+    public function creator(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'created_by');
+    }
+
+    public function elements(): HasMany
+    {
+        return $this->hasMany(ProjectElement::class)->orderBy('element_code');
+    }
+
+    public function versions(): HasMany
+    {
+        return $this->hasMany(CalculationVersion::class)->orderByDesc('version_number');
+    }
+
+    public function supplierOrders(): HasMany
+    {
+        return $this->hasMany(SupplierOrder::class)->orderByDesc('created_at');
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(Schedule::class)->orderBy('planned_date');
+    }
+
+    public function executionLogs(): HasMany
+    {
+        return $this->hasMany(ExecutionLog::class)->orderByDesc('work_date')->orderByDesc('created_at');
+    }
+
+    public function robawsSyncLogs(): HasMany
+    {
+        return $this->hasMany(RobawsSyncLog::class)->orderByDesc('created_at');
+    }
+
+    public function auditLogs(): HasMany
+    {
+        return $this->hasMany(AuditLog::class)->orderByDesc('created_at');
+    }
+
+    public function statusMeta(): array
+    {
+        return self::STATUSES[$this->status] ?? ['label' => $this->status, 'step' => 1, 'color' => 'bg-gray-100 text-gray-700 border-gray-200'];
+    }
+
+    public function isPostOrder(): bool
+    {
+        return in_array($this->status, ['opdracht', 'werkvoorbereiding', 'besteld', 'ingepland', 'in_uitvoering', 'gereed'], true);
+    }
+
+    public function allOrderMeasurementsConfirmed(): bool
+    {
+        if ($this->elements->isEmpty()) {
+            return false;
+        }
+
+        return $this->elements->every(fn (ProjectElement $el) => $el->measurement_status === 'bestelmaat_gecontroleerd' && ! $el->requires_reconfirmation);
+    }
+
+    public function materialStatusSummary(): array
+    {
+        $orders = $this->supplierOrders;
+        if ($orders->isEmpty()) {
+            return ['ready' => false, 'label' => 'Nog niet besteld', 'badge' => 'bg-slate-100 text-slate-700'];
+        }
+
+        if ($orders->contains('status', 'afwijking')) {
+            return ['ready' => false, 'label' => 'Afwijking in levering', 'badge' => 'bg-red-50 text-red-700 border border-red-200'];
+        }
+
+        if ($orders->every(fn (SupplierOrder $o) => in_array($o->status, ['compleet', 'gereed_voor_uitvoering'], true))) {
+            return ['ready' => true, 'label' => 'Compleet — Gereed voor uitvoering', 'badge' => 'bg-gcn-green-soft text-gcn-green-darker border border-gcn-green-border'];
+        }
+
+        if ($orders->contains('status', 'gedeeltelijk_geleverd')) {
+            return ['ready' => false, 'label' => 'Gedeeltelijk geleverd', 'badge' => 'bg-amber-50 text-amber-800 border border-amber-200'];
+        }
+
+        if ($orders->contains('status', 'bevestigd')) {
+            return ['ready' => false, 'label' => 'Bevestigd door leverancier', 'badge' => 'bg-sky-50 text-sky-800 border border-sky-200'];
+        }
+
+        if ($orders->contains('status', 'vrijgegeven')) {
+            return ['ready' => false, 'label' => 'Besteld — wacht op bevestiging', 'badge' => 'bg-purple-50 text-purple-800 border border-purple-200'];
+        }
+
+        return ['ready' => false, 'label' => 'Bestelvoorstel (concept)', 'badge' => 'bg-slate-100 text-slate-700'];
+    }
+}
