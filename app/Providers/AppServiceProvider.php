@@ -6,9 +6,9 @@ use App\Models\AiExtraction;
 use App\Models\Project;
 use App\Models\ProjectElement;
 use App\Models\RobawsSyncLog;
+use App\Models\Schedule;
 use App\Models\SupplierOrder;
 use App\Models\User;
-use App\Models\WorkSchedule;
 use App\Support\RoleContext;
 use Carbon\Carbon;
 use Illuminate\Contracts\View\View as ViewContract;
@@ -41,7 +41,7 @@ class AppServiceProvider extends ServiceProvider
                     ? ProjectElement::where('measurement_status', '!=', 'bestelmaat_gecontroleerd')->count()
                     : 0,
                 'orders_count' => Schema::hasTable('supplier_orders') ? SupplierOrder::count() : 0,
-                'planned_count' => Schema::hasTable('work_schedules') ? WorkSchedule::count() : 0,
+                'planned_count' => Schema::hasTable('schedules') ? Schedule::count() : 0,
                 'pending_ai' => Schema::hasTable('ai_extractions')
                     ? AiExtraction::where('status', 'te_beoordelen')->count()
                     : 0,

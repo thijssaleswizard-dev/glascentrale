@@ -916,5 +916,808 @@ class DatabaseSeeder extends Seeder
             'summary' => 'Meerwerk (€ 165,00 / 1,5 uur) geregistreerd op locatie Helperpark 274 via Uitvoering (Werkpakket).',
             'source' => 'gebruiker',
         ]);
+
+        // =========================================================================
+        // 13. EXTRA DEMO-DATASET VOOR VOLLEDIG GEVULD DASHBOARD & ALLE PROCESSTAPPEN
+        // =========================================================================
+
+        $c5 = Customer::create([
+            'robaws_id' => 'RBW-REL-1134',
+            'name' => 'Woningcorporatie Lefier Groningen',
+            'contact_person' => 'Dhr. M. Rozema',
+            'email' => 'onderhoud@lefier.nl',
+            'phone' => '050-3657100',
+            'address' => 'Verlengde Hereweg 102',
+            'postal_code' => '9722 AH',
+            'city' => 'Groningen',
+            'distance_km' => 23,
+            'customer_type' => 'zakelijk',
+            'synced_at' => now()->subDays(2),
+        ]);
+
+        $c6 = Customer::create([
+            'robaws_id' => 'RBW-REL-1148',
+            'name' => 'Hotel & Restaurant Onder de Linden',
+            'contact_person' => 'Mevr. S. Brinkman',
+            'email' => 'directie@onderdelinden-roden.nl',
+            'phone' => '050-5019021',
+            'address' => 'Brink 27',
+            'postal_code' => '9301 JK',
+            'city' => 'Roden',
+            'distance_km' => 11,
+            'customer_type' => 'zakelijk',
+            'synced_at' => now()->subDays(4),
+        ]);
+
+        $c7 = Customer::create([
+            'robaws_id' => 'RBW-REL-1162',
+            'name' => 'Familie J. Vriesema',
+            'contact_person' => 'Dhr. J. Vriesema',
+            'email' => 'j.vriesema@kpnmail.nl',
+            'phone' => '050-5348219',
+            'address' => 'Rijksstraatweg 188',
+            'postal_code' => '9752 BN',
+            'city' => 'Haren',
+            'distance_km' => 20,
+            'customer_type' => 'particulier',
+            'synced_at' => now()->subDays(8),
+        ]);
+
+        $c8 = Customer::create([
+            'robaws_id' => 'RBW-REL-1179',
+            'name' => 'VvE Hoornse Meer Zuid',
+            'contact_person' => 'Mevr. E. Hoekstra',
+            'email' => 'bestuur@vvehoornsemeer.nl',
+            'phone' => '050-5260411',
+            'address' => 'S.O.J. Palmelaan 114',
+            'postal_code' => '9728 VJ',
+            'city' => 'Groningen',
+            'distance_km' => 21,
+            'customer_type' => 'vve',
+            'synced_at' => now()->subDays(3),
+        ]);
+
+        $c9 = Customer::create([
+            'robaws_id' => 'RBW-REL-1191',
+            'name' => 'Stichting Openbaar Onderwijs Assen',
+            'contact_person' => 'Dhr. G. Wolters',
+            'email' => 'huisvesting@onderwijsassen.nl',
+            'phone' => '0592-340911',
+            'address' => 'Vredeveldseweg 52',
+            'postal_code' => '9404 CC',
+            'city' => 'Assen',
+            'distance_km' => 15,
+            'customer_type' => 'zakelijk',
+            'synced_at' => now()->subDays(7),
+        ]);
+
+        // Project 5: Volledig Gereed & Nacalculatie compleet (Stap 5: Gereed)
+        $p5 = Project::create([
+            'calculation_number' => 'GCN-2026-0124',
+            'robaws_project_id' => 'RBW-PRJ-2026-0794',
+            'robaws_offer_id' => 'RBW-OFF-2026-0349',
+            'customer_id' => $c7->id,
+            'title' => 'Villa Rijksstraatweg Haren — 10 ruiten HR++ & veiligheidsglas tuindeuren',
+            'site_address' => 'Rijksstraatweg 188',
+            'site_postal_code' => '9752 BN',
+            'site_city' => 'Haren',
+            'distance_km' => 20,
+            'calculation_date' => now()->subDays(28),
+            'status' => 'gereed',
+            'object_type' => 'woning_oud',
+            'wind_zone' => 'II',
+            'building_height_m' => 8.40,
+            'accessibility_notes' => 'Rondom vrijstaand, ruime oprit voor servicebus.',
+            'required_equipment' => ['rolsteiger'],
+            'price_list_id' => $priceListOld->id,
+            'margin_pct' => 18.50,
+            'agreed_execution_date' => now()->subDays(4),
+            'work_package_generated_at' => now()->subDays(18),
+            'work_package_locked_version' => 1,
+            'calculation_duration_minutes' => 16,
+            'manual_handovers_count' => 0,
+            'notes' => 'Opgeleverd en afgetekend door klant. Nacalculatie toont positieve marge ondanks 1 uur extra kitwerk.',
+            'created_by' => $hendrik->id,
+        ]);
+
+        ProjectElement::create([
+            'project_id' => $p5->id,
+            'element_code' => 'E-01',
+            'facade_location' => 'Voorgevel',
+            'floor_level' => 'Begane grond',
+            'element_type' => 'raam',
+            'existing_situation' => 'dubbel_oud',
+            'removal_action' => 'isolatie_verwijderen',
+            'new_solution' => 'glas_vervangen',
+            'glass_type' => 'hrpp_std',
+            'glazing_bead' => 'hardhout_afgelakt',
+            'bottom_bead' => 'neuslat_alu',
+            'cover_strip' => 'geen',
+            'ventilation_grille' => 'ducotop_60',
+            'quantity' => 6,
+            'width_mm' => 1040,
+            'height_mm' => 1380,
+            'order_width_mm' => 1034,
+            'order_height_mm' => 1374,
+            'measurement_status' => 'bestelmaat_gecontroleerd',
+            'measurement_confirmed_by' => 'Sanne de Vries',
+            'measurement_confirmed_at' => now()->subDays(17),
+        ]);
+
+        ProjectElement::create([
+            'project_id' => $p5->id,
+            'element_code' => 'E-02',
+            'facade_location' => 'Achtergevel',
+            'floor_level' => 'Begane grond',
+            'element_type' => 'schuifpui',
+            'existing_situation' => 'dubbel_oud',
+            'removal_action' => 'isolatie_verwijderen',
+            'new_solution' => 'glas_vervangen',
+            'glass_type' => 'hrpp_331_331',
+            'glazing_bead' => 'hardhout_afgelakt',
+            'bottom_bead' => 'neuslat_alu',
+            'cover_strip' => 'geen',
+            'ventilation_grille' => 'geen',
+            'quantity' => 4,
+            'width_mm' => 1120,
+            'height_mm' => 2140,
+            'order_width_mm' => 1114,
+            'order_height_mm' => 2134,
+            'measurement_status' => 'bestelmaat_gecontroleerd',
+            'measurement_confirmed_by' => 'Sanne de Vries',
+            'measurement_confirmed_at' => now()->subDays(17),
+        ]);
+
+        $engine->createVersionSnapshot($p5, 'Offerte v1 — Opdracht Fam. Vriesema', $hendrik->id, true);
+
+        SupplierOrder::create([
+            'order_number' => 'BST-2026-0074',
+            'idempotency_key' => 'order:project-'.$p5->id.':agc-flat-glass-nederland:v1',
+            'project_id' => $p5->id,
+            'supplier_name' => 'AGC Flat Glass Nederland',
+            'delivery_address' => 'Glas Centrale Noord Magazijn, Oosteind 14, Norg',
+            'requested_delivery_date' => now()->subDays(7),
+            'confirmed_delivery_date' => now()->subDays(7),
+            'dispatch_channel' => 'leverancier_api',
+            'status' => 'gereed_voor_uitvoering',
+            'total_excl_vat' => 2890.00,
+            'released_by' => 'Sanne de Vries',
+            'released_at' => now()->subDays(16),
+            'confirmation_notes' => 'Volledig geleverd en verwerkt tijdens montage.',
+            'items_json' => [
+                [
+                    'element_code' => 'E-01',
+                    'quantity' => 6,
+                    'order_width_mm' => 1034,
+                    'order_height_mm' => 1374,
+                    'glass_type' => 'hrpp_std',
+                    'glass_label' => CalculationRuleEngine::GLASS_TYPES['hrpp_std']['label'],
+                    'ventilation_grille' => 'DucoTop 60 ZR',
+                    'billing_area_m2' => 8.524,
+                ],
+                [
+                    'element_code' => 'E-02',
+                    'quantity' => 4,
+                    'order_width_mm' => 1114,
+                    'order_height_mm' => 2134,
+                    'glass_type' => 'hrpp_331_331',
+                    'glass_label' => CalculationRuleEngine::GLASS_TYPES['hrpp_331_331']['label'],
+                    'ventilation_grille' => 'Geen',
+                    'billing_area_m2' => 9.509,
+                ],
+            ],
+        ]);
+
+        $schedP5 = Schedule::create([
+            'project_id' => $p5->id,
+            'planned_date' => now()->subDays(4)->toDateString(),
+            'start_time' => '07:30',
+            'end_time' => '16:00',
+            'estimated_hours' => 14.00,
+            'travel_minutes' => 25,
+            'status' => 'afgerond',
+            'crew_user_ids' => [$ruben->id, $thomas->id],
+            'resource_ids' => [$bus2->id, $rolsteiger->id],
+            'material_ready_checked' => true,
+            'notes' => 'Project volgens planning opgeleverd.',
+            'planned_by' => $mark->id,
+        ]);
+
+        ExecutionLog::create([
+            'project_id' => $p5->id,
+            'schedule_id' => $schedP5->id,
+            'user_id' => $ruben->id,
+            'log_type' => 'uren',
+            'work_date' => now()->subDays(4)->toDateString(),
+            'hours' => 13.50,
+            'description' => 'Alle 10 ruiten en DucoTop roosters gemonteerd en afgetimmerd met afgelakte hardhouten glaslatten.',
+        ]);
+
+        ExecutionLog::create([
+            'project_id' => $p5->id,
+            'schedule_id' => $schedP5->id,
+            'user_id' => $ruben->id,
+            'log_type' => 'gereedmelding',
+            'work_date' => now()->subDays(4)->toDateString(),
+            'hours' => 0.50,
+            'customer_signature_name' => 'Dhr. J. Vriesema',
+            'description' => 'Ruiten gereinigd, oude glasresten afgevoerd en werkbon digitaal ondertekend door opdrachtgever.',
+        ]);
+
+        // Project 6: Tweede Gereed project (Basisschool De Flint Assen)
+        $p6 = Project::create([
+            'calculation_number' => 'GCN-2026-0127',
+            'robaws_project_id' => 'RBW-PRJ-2026-0802',
+            'robaws_offer_id' => 'RBW-OFF-2026-0358',
+            'customer_id' => $c9->id,
+            'title' => 'Basisschool De Flint Assen — Doorvalveilig HR++ 33.1-15-33.1 leslokalen',
+            'site_address' => 'Vredeveldseweg 52',
+            'site_postal_code' => '9404 CC',
+            'site_city' => 'Assen',
+            'distance_km' => 15,
+            'calculation_date' => now()->subDays(21),
+            'status' => 'gereed',
+            'object_type' => 'utiliteit',
+            'wind_zone' => 'II',
+            'building_height_m' => 4.50,
+            'accessibility_notes' => 'Montage buiten schooltijden (woensdagmiddag), toegang via schoolplein.',
+            'required_equipment' => ['zuignappenset'],
+            'price_list_id' => $priceListActive->id,
+            'margin_pct' => 19.00,
+            'agreed_execution_date' => now()->subDays(2),
+            'work_package_generated_at' => now()->subDays(12),
+            'work_package_locked_version' => 1,
+            'calculation_duration_minutes' => 12,
+            'manual_handovers_count' => 0,
+            'notes' => 'NEN 3569 veiligheidsbeglazing schoolgebouw compleet opgeleverd.',
+            'created_by' => $hendrik->id,
+        ]);
+
+        ProjectElement::create([
+            'project_id' => $p6->id,
+            'element_code' => 'E-01',
+            'facade_location' => 'Zijgevel links',
+            'floor_level' => 'Begane grond',
+            'element_type' => 'kozijn',
+            'existing_situation' => 'dubbel_oud',
+            'removal_action' => 'isolatie_verwijderen',
+            'new_solution' => 'glas_vervangen',
+            'glass_type' => 'hrpp_331_331',
+            'glazing_bead' => 'meranti_gegrond',
+            'bottom_bead' => 'neuslat_alu',
+            'cover_strip' => 'geen',
+            'ventilation_grille' => 'geen',
+            'quantity' => 5,
+            'width_mm' => 1480,
+            'height_mm' => 1620,
+            'order_width_mm' => 1474,
+            'order_height_mm' => 1614,
+            'measurement_status' => 'bestelmaat_gecontroleerd',
+            'measurement_confirmed_by' => 'Sanne de Vries',
+            'measurement_confirmed_at' => now()->subDays(11),
+        ]);
+
+        $engine->createVersionSnapshot($p6, 'Offerte v1 — Akkoord Stichting Openbaar Onderwijs', $hendrik->id, true);
+
+        SupplierOrder::create([
+            'order_number' => 'BST-2026-0078',
+            'idempotency_key' => 'order:project-'.$p6->id.':saint-gobain-building-glass:v1',
+            'project_id' => $p6->id,
+            'supplier_name' => 'Saint-Gobain Building Glass',
+            'delivery_address' => 'Glas Centrale Noord Magazijn, Oosteind 14, Norg',
+            'requested_delivery_date' => now()->subDays(4),
+            'confirmed_delivery_date' => now()->subDays(4),
+            'dispatch_channel' => 'leverancier_api',
+            'status' => 'compleet',
+            'total_excl_vat' => 1945.00,
+            'released_by' => 'Sanne de Vries',
+            'released_at' => now()->subDays(10),
+            'confirmation_notes' => 'Compleet geleverd op bok #08.',
+            'items_json' => [
+                [
+                    'element_code' => 'E-01',
+                    'quantity' => 5,
+                    'order_width_mm' => 1474,
+                    'order_height_mm' => 1614,
+                    'glass_type' => 'hrpp_331_331',
+                    'glass_label' => CalculationRuleEngine::GLASS_TYPES['hrpp_331_331']['label'],
+                    'ventilation_grille' => 'Geen',
+                    'billing_area_m2' => 11.895,
+                ],
+            ],
+        ]);
+
+        ExecutionLog::create([
+            'project_id' => $p6->id,
+            'user_id' => $bram->id,
+            'log_type' => 'gereedmelding',
+            'work_date' => now()->subDays(2)->toDateString(),
+            'hours' => 7.50,
+            'customer_signature_name' => 'Dhr. G. Wolters (Conciërge)',
+            'description' => '5 stuks veiligheidsruiten geplaatst en schoolplein schoon achtergelaten.',
+        ]);
+
+        // Project 7: Corporatieproject met Gedeeltelijke levering & Vrijgegeven bestelling
+        $p7 = Project::create([
+            'calculation_number' => 'GCN-2026-0135',
+            'robaws_project_id' => 'RBW-PRJ-2026-0830',
+            'robaws_offer_id' => 'RBW-OFF-2026-0388',
+            'customer_id' => $c5->id,
+            'title' => 'Lefier Korrewegwijk — Verduurzaming 12 portiekwoningen Triple glas HR+++',
+            'site_address' => 'Oosterhamrikkade 66',
+            'site_postal_code' => '9714 BG',
+            'site_city' => 'Groningen',
+            'distance_km' => 23,
+            'calculation_date' => now()->subDays(14),
+            'status' => 'besteld',
+            'object_type' => 'woning_oud',
+            'wind_zone' => 'II',
+            'building_height_m' => 10.20,
+            'accessibility_notes' => 'Steiger opgebouwd door hoofdaannemer; glasbokken plaatsen op afgesloten bouwplaats.',
+            'required_equipment' => ['glaslift', 'zuignappenset'],
+            'price_list_id' => $priceListActive->id,
+            'margin_pct' => 16.50,
+            'agreed_execution_date' => now()->addDays(4),
+            'work_package_generated_at' => now()->subDays(6),
+            'work_package_locked_version' => 2,
+            'calculation_duration_minutes' => 19,
+            'manual_handovers_count' => 0,
+            'notes' => 'Deellevering 1 van 2 binnen; 2 ruiten worden vrijdag nageleverd door Pilkington.',
+            'created_by' => $hendrik->id,
+        ]);
+
+        ProjectElement::create([
+            'project_id' => $p7->id,
+            'element_code' => 'E-01',
+            'facade_location' => 'Voorgevel',
+            'floor_level' => '1e verdieping',
+            'element_type' => 'kozijn',
+            'existing_situation' => 'dubbel_oud',
+            'removal_action' => 'isolatie_verwijderen',
+            'new_solution' => 'glas_vervangen',
+            'glass_type' => 'hrppp_triple',
+            'glazing_bead' => 'renovatieprofiel' === 'geen' ? 'meranti_gegrond' : 'meranti_gegrond',
+            'bottom_bead' => 'neuslat_alu',
+            'cover_strip' => 'renovatieprofiel',
+            'ventilation_grille' => 'ducoline_17',
+            'quantity' => 12,
+            'width_mm' => 1280,
+            'height_mm' => 1520,
+            'order_width_mm' => 1274,
+            'order_height_mm' => 1514,
+            'measurement_status' => 'bestelmaat_gecontroleerd',
+            'measurement_confirmed_by' => 'Sanne de Vries',
+            'measurement_confirmed_at' => now()->subDays(5),
+        ]);
+
+        $engine->createVersionSnapshot($p7, 'Offerte v1 — Basiscalculatie HR++', $hendrik->id, false);
+        $engine->createVersionSnapshot($p7, 'Offerte v2 — Upgrade naar Triple glas HR+++ (Goedgekeurd)', $hendrik->id, true);
+
+        SupplierOrder::create([
+            'order_number' => 'BST-2026-0086',
+            'idempotency_key' => 'order:project-'.$p7->id.':pilkington-nederland:v2',
+            'project_id' => $p7->id,
+            'supplier_name' => 'Pilkington Nederland',
+            'delivery_address' => 'Bouwplaats Oosterhamrikkade 66, Groningen (Bok Lefier #3)',
+            'requested_delivery_date' => now()->addDays(1),
+            'confirmed_delivery_date' => now()->addDays(2),
+            'dispatch_channel' => 'leverancier_api',
+            'status' => 'gedeeltelijk_geleverd',
+            'total_excl_vat' => 4290.00,
+            'released_by' => 'Sanne de Vries',
+            'released_at' => now()->subDays(5),
+            'confirmation_notes' => '10 van 12 Triple ruiten geleverd; 2 ruiten in nalevering wegens ovenplanning.',
+            'discrepancy_notes' => 'Let op: 2 stuks E-01 volgen 1 werkdag later — definitieve planning pas vrijgeven na compleetmelding.',
+            'items_json' => [
+                [
+                    'element_code' => 'E-01',
+                    'quantity' => 12,
+                    'order_width_mm' => 1274,
+                    'order_height_mm' => 1514,
+                    'glass_type' => 'hrppp_triple',
+                    'glass_label' => CalculationRuleEngine::GLASS_TYPES['hrppp_triple']['label'],
+                    'ventilation_grille' => 'DucoLine 17 ZR',
+                    'billing_area_m2' => 23.146,
+                ],
+            ],
+        ]);
+
+        SupplierOrder::create([
+            'order_number' => 'BST-2026-0091',
+            'idempotency_key' => 'order:project-'.$p7->id.':duco-ventilatie-sun-control:v2',
+            'project_id' => $p7->id,
+            'supplier_name' => 'Duco Ventilatie & Sun Control',
+            'delivery_address' => 'Glas Centrale Noord Magazijn, Oosteind 14, Norg',
+            'requested_delivery_date' => now()->addDays(2),
+            'confirmed_delivery_date' => null,
+            'dispatch_channel' => 'email_pdf',
+            'status' => 'vrijgegeven',
+            'total_excl_vat' => 1368.00,
+            'released_by' => 'Sanne de Vries',
+            'released_at' => now()->subDays(2),
+            'confirmation_notes' => '12× DucoLine 17 ZR op maat besteld (RAL 9010). Wacht op orderbevestiging leverancier.',
+            'items_json' => [
+                [
+                    'element_code' => 'E-01',
+                    'quantity' => 12,
+                    'order_width_mm' => 1274,
+                    'order_height_mm' => 1514,
+                    'glass_type' => 'hrppp_triple',
+                    'glass_label' => 'DucoLine 17 ZR Roosterset (RAL 9010)',
+                    'ventilation_grille' => 'DucoLine 17 ZR',
+                    'billing_area_m2' => 23.146,
+                ],
+            ],
+        ]);
+
+        // Project 8: Werkvoorbereiding met klaarstaand Bestelvoorstel (Hotel Onder de Linden Roden)
+        $p8 = Project::create([
+            'calculation_number' => 'GCN-2026-0139',
+            'robaws_project_id' => 'RBW-PRJ-2026-0849',
+            'robaws_offer_id' => 'RBW-OFF-2026-0404',
+            'customer_id' => $c6->id,
+            'title' => 'Hotel Onder de Linden Roden — Serre & entree zonwerend veiligheidsglas',
+            'site_address' => 'Brink 27',
+            'site_postal_code' => '9301 JK',
+            'site_city' => 'Roden',
+            'distance_km' => 11,
+            'calculation_date' => now()->subDays(7),
+            'status' => 'werkvoorbereiding',
+            'object_type' => 'utiliteit',
+            'wind_zone' => 'II',
+            'building_height_m' => 5.50,
+            'accessibility_notes' => 'Terraszijde aan de Brink vrijhouden tussen 07:30 en 12:00 uur.',
+            'required_equipment' => ['glaslift', 'zuignappenset'],
+            'price_list_id' => $priceListActive->id,
+            'margin_pct' => 19.50,
+            'agreed_execution_date' => now()->addDays(9),
+            'work_package_generated_at' => now()->subDays(2),
+            'work_package_locked_version' => 1,
+            'calculation_duration_minutes' => 14,
+            'manual_handovers_count' => 0,
+            'notes' => 'Alle bestelmaten gecontroleerd door Sanne; bestelvoorstel BST-2026-0094 staat klaar voor vrijgave.',
+            'created_by' => $hendrik->id,
+        ]);
+
+        ProjectElement::create([
+            'project_id' => $p8->id,
+            'element_code' => 'E-01',
+            'facade_location' => 'Voorgevel',
+            'floor_level' => 'Begane grond',
+            'element_type' => 'schuifpui',
+            'existing_situation' => 'dubbel_oud',
+            'removal_action' => 'isolatie_verwijderen',
+            'new_solution' => 'glas_vervangen',
+            'glass_type' => 'hrpp_zonwerend',
+            'glazing_bead' => 'hardhout_afgelakt',
+            'bottom_bead' => 'neuslat_alu',
+            'cover_strip' => 'geen',
+            'ventilation_grille' => 'geen',
+            'quantity' => 4,
+            'width_mm' => 1350,
+            'height_mm' => 2250,
+            'order_width_mm' => 1344,
+            'order_height_mm' => 2244,
+            'measurement_status' => 'bestelmaat_gecontroleerd',
+            'measurement_confirmed_by' => 'Sanne de Vries',
+            'measurement_confirmed_at' => now()->subDay(),
+        ]);
+
+        $engine->createVersionSnapshot($p8, 'Offerte v1 — Opdracht Hotel Onder de Linden', $hendrik->id, true);
+
+        SupplierOrder::create([
+            'order_number' => 'BST-2026-0094',
+            'idempotency_key' => 'order:project-'.$p8->id.':agc-flat-glass-nederland:v1',
+            'project_id' => $p8->id,
+            'supplier_name' => 'AGC Flat Glass Nederland',
+            'delivery_address' => 'Glas Centrale Noord Magazijn, Oosteind 14, Norg',
+            'requested_delivery_date' => now()->addDays(6),
+            'confirmed_delivery_date' => null,
+            'dispatch_channel' => 'leverancier_api',
+            'status' => 'voorstel',
+            'total_excl_vat' => 2480.00,
+            'released_by' => null,
+            'released_at' => null,
+            'confirmation_notes' => 'Automatisch gegenereerd bestelvoorstel o.b.v. gecontroleerde bestelmaten.',
+            'items_json' => [
+                [
+                    'element_code' => 'E-01',
+                    'quantity' => 4,
+                    'order_width_mm' => 1344,
+                    'order_height_mm' => 2244,
+                    'glass_type' => 'hrpp_zonwerend',
+                    'glass_label' => CalculationRuleEngine::GLASS_TYPES['hrpp_zonwerend']['label'],
+                    'ventilation_grille' => 'Geen',
+                    'billing_area_m2' => 12.064,
+                ],
+            ],
+        ]);
+
+        // Project 9: Tweede project VANDAAG in uitvoering (VvE Hoornse Meer Zuid)
+        $p9 = Project::create([
+            'calculation_number' => 'GCN-2026-0141',
+            'robaws_project_id' => 'RBW-PRJ-2026-0855',
+            'robaws_offer_id' => 'RBW-OFF-2026-0410',
+            'customer_id' => $c8->id,
+            'title' => 'VvE Hoornse Meer — Vervanging 8 lekke isolatieruiten + suskasten',
+            'site_address' => 'S.O.J. Palmelaan 114',
+            'site_postal_code' => '9728 VJ',
+            'site_city' => 'Groningen',
+            'distance_km' => 21,
+            'calculation_date' => now()->subDays(11),
+            'status' => 'in_uitvoering',
+            'object_type' => 'woning_oud',
+            'wind_zone' => 'II',
+            'building_height_m' => 9.50,
+            'accessibility_notes' => 'Steiger aan waterzijde; sleutel algemene entree bij huismeester op nr. 102.',
+            'required_equipment' => ['rolsteiger'],
+            'price_list_id' => $priceListActive->id,
+            'margin_pct' => 18.00,
+            'agreed_execution_date' => now(),
+            'work_package_generated_at' => now()->subDays(8),
+            'work_package_locked_version' => 1,
+            'calculation_duration_minutes' => 15,
+            'manual_handovers_count' => 0,
+            'notes' => 'Ploeg 2 (Ruben & Thomas) vandaag bezig op 1e woonlaag.',
+            'created_by' => $hendrik->id,
+        ]);
+
+        ProjectElement::create([
+            'project_id' => $p9->id,
+            'element_code' => 'E-01',
+            'facade_location' => 'Achtergevel',
+            'floor_level' => '1e verdieping',
+            'element_type' => 'raam',
+            'existing_situation' => 'hr_plus',
+            'removal_action' => 'isolatie_verwijderen',
+            'new_solution' => 'glas_vervangen',
+            'glass_type' => 'hrpp_331',
+            'glazing_bead' => 'meranti_gegrond',
+            'bottom_bead' => 'neuslat_alu',
+            'cover_strip' => 'geen',
+            'ventilation_grille' => 'suskast',
+            'quantity' => 8,
+            'width_mm' => 980,
+            'height_mm' => 1420,
+            'order_width_mm' => 974,
+            'order_height_mm' => 1414,
+            'measurement_status' => 'bestelmaat_gecontroleerd',
+            'measurement_confirmed_by' => 'Sanne de Vries',
+            'measurement_confirmed_at' => now()->subDays(7),
+        ]);
+
+        $engine->createVersionSnapshot($p9, 'Offerte v1 — Akkoord VvE Hoornse Meer', $hendrik->id, true);
+
+        SupplierOrder::create([
+            'order_number' => 'BST-2026-0084',
+            'idempotency_key' => 'order:project-'.$p9->id.':saint-gobain-building-glass:v1',
+            'project_id' => $p9->id,
+            'supplier_name' => 'Saint-Gobain Building Glass',
+            'delivery_address' => 'Glas Centrale Noord Magazijn, Oosteind 14, Norg',
+            'requested_delivery_date' => now()->subDay(),
+            'confirmed_delivery_date' => now()->subDay(),
+            'dispatch_channel' => 'leverancier_api',
+            'status' => 'gereed_voor_uitvoering',
+            'total_excl_vat' => 2310.00,
+            'released_by' => 'Sanne de Vries',
+            'released_at' => now()->subDays(7),
+            'confirmation_notes' => 'Compleet geladen in Servicebus 2 (VW Crafter).',
+            'items_json' => [
+                [
+                    'element_code' => 'E-01',
+                    'quantity' => 8,
+                    'order_width_mm' => 974,
+                    'order_height_mm' => 1414,
+                    'glass_type' => 'hrpp_331',
+                    'glass_label' => CalculationRuleEngine::GLASS_TYPES['hrpp_331']['label'],
+                    'ventilation_grille' => 'Geluidswerende Suskast',
+                    'billing_area_m2' => 11.018,
+                ],
+            ],
+        ]);
+
+        Schedule::create([
+            'project_id' => $p9->id,
+            'planned_date' => now()->toDateString(),
+            'start_time' => '08:00',
+            'end_time' => '16:30',
+            'estimated_hours' => 12.00,
+            'travel_minutes' => 26,
+            'status' => 'in_uitvoering',
+            'crew_user_ids' => [$ruben->id, $thomas->id],
+            'resource_ids' => [$bus2->id, $rolsteiger->id],
+            'material_ready_checked' => true,
+            'notes' => 'Appartementen 114-A t/m 114-D tussen 08:00 en 16:30.',
+            'planned_by' => $mark->id,
+        ]);
+
+        Schedule::create([
+            'project_id' => $p8->id,
+            'planned_date' => now()->addDays(9)->toDateString(),
+            'start_time' => '07:30',
+            'end_time' => '15:30',
+            'estimated_hours' => 10.00,
+            'travel_minutes' => 16,
+            'status' => 'voorlopig',
+            'crew_user_ids' => [$klaas->id, $bram->id],
+            'resource_ids' => [$bus1->id, $glaslift->id],
+            'material_ready_checked' => false,
+            'notes' => 'Voorlopig ingepland op gewenste uitvoeringsdatum Hotel Onder de Linden.',
+            'planned_by' => $mark->id,
+        ]);
+
+        // Extra AI-Extracties zodat alle 3 de AI-stromen (§6) direct te demonstreren zijn
+        AiExtraction::create([
+            'project_id' => null,
+            'supplier_order_id' => null,
+            'type' => 'aanvraag_uitlezen',
+            'source_label' => 'E-mail aanvraag Bouwbedrijf Kooi — 7 ruiten Hereweg Groningen',
+            'raw_input' => "Van: P. Kooi (Bouwbedrijf Kooi)\nAdres: Hereweg 92, 9725 AG Groningen\n\nGraag offerte voor bestaande woning:\n- Voorgevel begane grond: 3 stuks kozijn 880x560 mm glas-in-lood behouden (voorzetraam)\n- Voorgevel 1e verdieping: 4 stuks raam 1140x1380 mm enkel glas vervangen door HR++ met ventilatierooster",
+            'extracted_json' => [
+                'customer_name' => ['value' => 'Bouwbedrijf Kooi', 'source' => 'Regel 1: Van: P. Kooi (Bouwbedrijf Kooi)'],
+                'site_address' => ['value' => 'Hereweg 92', 'source' => 'Regel 2: Adres: Hereweg 92'],
+                'site_postal_code' => ['value' => '9725 AG', 'source' => 'Regel 2: 9725 AG Groningen'],
+                'site_city' => ['value' => 'Groningen', 'source' => 'Regel 2: 9725 AG Groningen'],
+                'object_type' => ['value' => 'woning_oud', 'source' => 'Regel 4: bestaande woning (9% BTW arbeid)'],
+                'building_height_m' => ['value' => null, 'source' => 'Niet vermeld in e-mail'],
+                'elements' => [
+                    [
+                        'element_code' => 'E-01',
+                        'facade_location' => 'Voorgevel',
+                        'floor_level' => 'Begane grond',
+                        'element_type' => 'kozijn',
+                        'existing_situation' => 'enkel_glas',
+                        'removal_action' => 'geen',
+                        'new_solution' => 'voorzetraam',
+                        'glass_type' => 'voorzet_enkel_4',
+                        'quantity' => 3,
+                        'width_mm' => 880,
+                        'height_mm' => 560,
+                        'source_excerpt' => 'Voorgevel begane grond: 3 stuks kozijn 880x560 mm glas-in-lood behouden (voorzetraam)',
+                    ],
+                    [
+                        'element_code' => 'E-02',
+                        'facade_location' => 'Voorgevel',
+                        'floor_level' => '1e verdieping',
+                        'element_type' => 'raam',
+                        'existing_situation' => 'enkel_glas',
+                        'removal_action' => 'enkel_verwijderen',
+                        'new_solution' => 'glas_vervangen',
+                        'glass_type' => 'hrpp_std',
+                        'quantity' => 4,
+                        'width_mm' => 1140,
+                        'height_mm' => 1380,
+                        'source_excerpt' => 'Voorgevel 1e verdieping: 4 stuks raam 1140x1380 mm enkel glas vervangen door HR++ met ventilatierooster',
+                    ],
+                ],
+            ],
+            'missing_fields_json' => [
+                [
+                    'field' => 'Gebouwhoogte (m) & Windlastgebied',
+                    'message' => 'Gebouwhoogte ontbreekt in e-mail — verplicht te bevestigen door calculator voor windlast- en veiligheidsglascontrole (§3).',
+                ],
+            ],
+            'status' => 'te_beoordelen',
+        ]);
+
+        AiExtraction::create([
+            'project_id' => $p1->id,
+            'supplier_order_id' => null,
+            'type' => 'fotomaat_schatting',
+            'source_label' => 'Opnamefoto zijgevel Brinkstraat 19 — Referentielat 1000 mm',
+            'raw_input' => 'Foto-analyse o.b.v. referentielat 1000 mm (425 px): ruit 375 × 545 px',
+            'extracted_json' => [
+                'reference_object' => 'Referentielat 1000 mm',
+                'estimated_width_mm' => 882,
+                'estimated_height_mm' => 1282,
+                'uncertainty_mm' => 15,
+                'rule_notice' => 'Zichtbaar gemarkeerd als Indicatieve fotomaat (§6) — wordt nooit automatisch definitieve bestelmaat.',
+            ],
+            'status' => 'te_beoordelen',
+        ]);
+
+        AiExtraction::create([
+            'project_id' => $p4->id,
+            'supplier_order_id' => null,
+            'type' => 'aanvraag_uitlezen',
+            'source_label' => 'Bestektekst & Tekening Stichting Monumentenzorg Assen (Kerkbrink 6)',
+            'raw_input' => 'Monumentenzorg Drenthe — Kerkbrink 6 Assen. 3x raam voorgevel 580x920mm monumentenglas.',
+            'extracted_json' => [
+                'customer_name' => ['value' => 'Stichting Monumentenzorg Drenthe', 'source' => 'Kopregel bestek'],
+                'site_address' => ['value' => 'Kerkbrink 6', 'source' => 'Locatieveld'],
+                'site_postal_code' => ['value' => '9401 EZ', 'source' => 'Locatieveld'],
+                'site_city' => ['value' => 'Assen', 'source' => 'Locatieveld'],
+                'object_type' => ['value' => 'monument', 'source' => 'Rijksmonument 9% BTW arbeid'],
+                'building_height_m' => ['value' => 8.0, 'source' => 'Geveltekening K-02'],
+                'elements' => [],
+            ],
+            'corrections_json' => [
+                'building_height_m' => [
+                    'ai_voorstel' => '7.5',
+                    'medewerker_correctie' => '8.0',
+                ],
+                'object_type' => [
+                    'ai_voorstel' => 'woning_oud',
+                    'medewerker_correctie' => 'monument',
+                ],
+            ],
+            'status' => 'bevestigd',
+            'reviewed_by' => $hendrik->id,
+            'reviewed_at' => now()->subDays(5),
+        ]);
+
+        // Extra Robaws Sync Logs
+        RobawsSyncLog::create([
+            'idempotency_key' => 'robaws:project:project-'.$p5->id.':v1',
+            'entity_type' => 'project',
+            'entity_id' => $p5->id,
+            'project_id' => $p5->id,
+            'direction' => 'naar_robaws',
+            'robaws_reference' => $p5->robaws_project_id,
+            'status' => 'gesynchroniseerd',
+            'attempts' => 1,
+            'payload_json' => ['endpoint' => 'POST /api/v2/projects', 'calculation_number' => $p5->calculation_number],
+            'synced_at' => now()->subDays(18),
+        ]);
+
+        RobawsSyncLog::create([
+            'idempotency_key' => 'robaws:inkoop:project-'.$p7->id.':v2',
+            'entity_type' => 'inkoop',
+            'entity_id' => $p7->id,
+            'project_id' => $p7->id,
+            'direction' => 'naar_robaws',
+            'robaws_reference' => 'RBW-PO-2026-0312',
+            'status' => 'gesynchroniseerd',
+            'attempts' => 1,
+            'payload_json' => ['endpoint' => 'POST /api/v2/purchase-orders', 'order_number' => 'BST-2026-0086'],
+            'synced_at' => now()->subDays(5),
+        ]);
+
+        RobawsSyncLog::create([
+            'idempotency_key' => 'robaws:uren:project-'.$p5->id.':oplevering',
+            'entity_type' => 'uren',
+            'entity_id' => $p5->id,
+            'project_id' => $p5->id,
+            'direction' => 'naar_robaws',
+            'robaws_reference' => 'RBW-WO-2026-1190',
+            'status' => 'gesynchroniseerd',
+            'attempts' => 1,
+            'payload_json' => ['endpoint' => 'POST /api/v2/work-orders', 'hours' => 14.0],
+            'synced_at' => now()->subDays(4),
+        ]);
+
+        // Extra Audit Logs
+        AuditLog::create([
+            'project_id' => $p7->id,
+            'user_id' => $hendrik->id,
+            'user_name' => $hendrik->name,
+            'user_role' => $hendrik->roleLabel(),
+            'action' => 'offerteversie_vastgelegd',
+            'entity_type' => 'CalculationVersion',
+            'summary' => 'Offerteversie v2 (Triple glas HR+++) vastgelegd en goedgekeurd voor Lefier Korrewegwijk; v1 blijft ongewijzigd bewaard.',
+            'source' => 'gebruiker',
+        ]);
+
+        AuditLog::create([
+            'project_id' => $p4->id,
+            'user_id' => $hendrik->id,
+            'user_name' => $hendrik->name,
+            'user_role' => $hendrik->roleLabel(),
+            'action' => 'ai_correctie_geregistreerd',
+            'entity_type' => 'AiExtraction',
+            'summary' => 'AI-uitlezing bestek Kerkbrink 6 gecontroleerd: gebouwhoogte gecorrigeerd van 7,5m naar 8,0m en objecttype naar Monument (9% BTW arbeid).',
+            'source' => 'ai_bevestigd',
+        ]);
+
+        AuditLog::create([
+            'project_id' => $p5->id,
+            'user_id' => $ruben->id,
+            'user_name' => $ruben->name,
+            'user_role' => $ruben->roleLabel(),
+            'action' => 'project_gereedgemeld',
+            'entity_type' => 'ExecutionLog',
+            'summary' => 'Project GCN-2026-0124 (Villa Rijksstraatweg Haren) gereedgemeld met handtekening Dhr. J. Vriesema en gesynchroniseerd naar nacalculatie.',
+            'source' => 'gebruiker',
+        ]);
     }
 }
