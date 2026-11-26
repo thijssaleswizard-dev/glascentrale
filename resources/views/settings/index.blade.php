@@ -4,7 +4,19 @@
 @section('header', 'Beheer, Prijslijsten & Regelset')
 
 @section('content')
-<div class="space-y-8" x-data="{ showNewList: false }">
+<div class="space-y-6" x-data="{ showNewList: false }">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <div class="text-xs font-medium text-zinc-500">Koppeling &amp; Beheer › Configuratie</div>
+            <h1 class="text-2xl font-bold tracking-tight text-zinc-950 mt-0.5">Beheer, Prijslijsten &amp; Regelset</h1>
+        </div>
+        <div class="flex items-center gap-2">
+            <a href="{{ route('settings.export-csv') }}" class="fi-btn-secondary px-3.5 py-2 text-xs">Exporteer gegevens (CSV)</a>
+            <button @click="showNewList = !showNewList" class="fi-btn-primary px-4 py-2 text-xs">
+                <span x-text="showNewList ? 'Sluiten' : '+ Nieuwe prijslijst met ingangsdatum'"></span>
+            </button>
+        </div>
+    </div>
     {{-- Prijslijsten met ingangsdatum + beheer van materiaalprijzen, arbeidsnormen, reis/materieel, marge & BTW (§3) --}}
     <div class="apple-card overflow-hidden">
         <div class="px-6 py-4 border-b border-gcn-border/80 flex flex-wrap items-center justify-between gap-3">

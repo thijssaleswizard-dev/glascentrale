@@ -4,15 +4,19 @@
 @section('header', 'AI met Controle door Medewerkers')
 
 @section('content')
-<div class="space-y-8" x-data="{ tool: 'aanvraag' }">
+<div class="space-y-6" x-data="{ tool: 'aanvraag' }">
     {{-- Uitgangspunten §6 & §9 --}}
-    <div class="flex flex-wrap items-center justify-between gap-4">
-        <p class="text-sm text-gcn-muted max-w-3xl leading-relaxed">
-            AI leest aanvragen, e-mails, leveranciersoffertes en tekeningen uit, vergelijkt bestelbevestigingen met bestellingen en schat indicatieve fotomaten. Prijsberekeningen, oppervlaktes en keuzeregels draaien altijd via vaste programmaregels en menselijke vrijgave.
-        </p>
-        <span class="inline-flex items-center gap-2 text-xs font-medium px-3.5 py-1.5 rounded-full bg-white border border-gcn-border text-gcn-slate shadow-2xs">
-            <span class="w-2 h-2 rounded-full bg-gcn-green"></span>
-            Bedrijfs- & klantdata niet gebruikt voor modeltraining (§9)
+    <div class="flex flex-wrap items-start justify-between gap-4">
+        <div>
+            <div class="text-xs font-medium text-zinc-500">Koppeling &amp; Beheer › AI Assistent</div>
+            <h1 class="text-2xl font-bold tracking-tight text-zinc-950 mt-0.5">AI met Controle door Medewerkers</h1>
+            <p class="text-xs text-zinc-500 max-w-3xl mt-1">
+                AI leest aanvragen, e-mails, leveranciersoffertes en tekeningen uit, vergelijkt bestelbevestigingen met bestellingen en schat indicatieve fotomaten. Prijsberekeningen, oppervlaktes en keuzeregels draaien altijd via vaste programmaregels en menselijke vrijgave.
+            </p>
+        </div>
+        <span class="fi-badge fi-badge-success">
+            <span class="w-1.5 h-1.5 rounded-full bg-gcn-green"></span>
+            Bedrijfs- &amp; klantdata niet gebruikt voor modeltraining (§9)
         </span>
     </div>
 

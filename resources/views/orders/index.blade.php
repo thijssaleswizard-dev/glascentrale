@@ -4,7 +4,16 @@
 @section('header', 'Werkvoorbereiding & Bestellingen')
 
 @section('content')
-<div class="space-y-8" x-data="{ statusFilter: 'alle' }">
+<div class="space-y-6" x-data="{ statusFilter: 'alle' }">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <div class="text-xs font-medium text-zinc-500">Werkvoorbereiding &amp; Bestellen › Overzicht</div>
+            <h1 class="text-2xl font-bold tracking-tight text-zinc-950 mt-0.5">Werkvoorbereiding &amp; Leveranciersbestellingen</h1>
+        </div>
+        <a href="{{ route('ai.index') }}" class="fi-btn-secondary px-3.5 py-2 text-xs">
+            Bestelbevestiging vergelijken met AI →
+        </a>
+    </div>
     {{-- De 5 exacte leverstatussen uit §4 als klikbare Apple-filterkaarten --}}
     @php
         $orderCards = [

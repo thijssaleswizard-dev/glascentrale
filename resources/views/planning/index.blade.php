@@ -5,6 +5,15 @@
 
 @section('content')
 <div class="space-y-6" x-data="{ showLeaveForm: false }">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <div class="text-xs font-medium text-zinc-500">Personeelsplanning › Planbord</div>
+            <h1 class="text-2xl font-bold tracking-tight text-zinc-950 mt-0.5">Personeelsplanning &amp; Materieel</h1>
+        </div>
+        <button type="button" @click="showLeaveForm = !showLeaveForm" class="fi-btn-secondary px-3.5 py-2 text-xs">
+            <span x-text="showLeaveForm ? 'Sluiten' : '+ Verlof / afwezigheid registreren'"></span>
+        </button>
+    </div>
     @if(session('planning_alternatives') && count(session('planning_alternatives')) > 0)
         <div class="bg-gcn-ice-soft border border-gcn-ice rounded-2xl p-5 space-y-3 text-xs shadow-xs">
             <div class="font-semibold text-gcn-slate text-sm">Passende alternatieven (planner houdt controle §5)</div>

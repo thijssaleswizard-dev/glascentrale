@@ -4,7 +4,16 @@
 @section('header', 'Koppeling met Robaws')
 
 @section('content')
-<div class="space-y-8">
+<div class="space-y-6">
+    <div class="flex flex-wrap items-center justify-between gap-4">
+        <div>
+            <div class="text-xs font-medium text-zinc-500">Koppeling &amp; Beheer › Synchronisatie</div>
+            <h1 class="text-2xl font-bold tracking-tight text-zinc-950 mt-0.5">Koppeling met Robaws (§7)</h1>
+        </div>
+        <span class="fi-badge {{ $logs->where('status', 'fout')->count() > 0 ? 'fi-badge-danger' : 'fi-badge-success' }}">
+            {{ $logs->where('status', 'fout')->count() > 0 ? $logs->where('status', 'fout')->count().' storing(en) te herverwerken' : 'API v2 Operationeel' }}
+        </span>
+    </div>
     {{-- Handmatige sync test + storing & herverwerking (§7) --}}
     <div class="apple-card p-6 space-y-4">
         <div>
