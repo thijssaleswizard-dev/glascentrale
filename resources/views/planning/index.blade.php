@@ -6,11 +6,11 @@
 @section('content')
 <div class="space-y-6" x-data="{ showLeaveForm: false }">
     @if(session('planning_alternatives') && count(session('planning_alternatives')) > 0)
-        <div class="bg-gcn-ice-soft border border-gcn-ice rounded-xl p-5 space-y-3 text-xs">
+        <div class="bg-gcn-ice-soft border border-gcn-ice rounded-2xl p-5 space-y-3 text-xs shadow-xs">
             <div class="font-semibold text-gcn-slate text-sm">Passende alternatieven (planner houdt controle §5)</div>
             <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
                 @foreach(session('planning_alternatives') as $alt)
-                    <div class="p-3.5 rounded-lg bg-white border border-gcn-border space-y-1">
+                    <div class="p-3.5 rounded-xl bg-white border border-gcn-border space-y-1">
                         <div class="font-semibold text-gcn-green-darker">{{ $alt['date_label'] }}</div>
                         <div>Ploeg: {{ implode(' & ', $alt['crew_names']) }}</div>
                         <div class="text-gcn-muted">{{ $alt['vehicle_name'] }} • {{ $alt['note'] }}</div>
@@ -22,7 +22,7 @@
 
     <div class="grid grid-cols-1 xl:grid-cols-3 gap-6">
         {{-- Inplannen formulier op basis van alle factoren uit §5 --}}
-        <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-4"
+        <div class="apple-card p-6 space-y-4"
              x-data="plannerWidget('{{ route('planning.check') }}', '{{ csrf_token() }}')">
             <div>
                 <h2 class="font-semibold text-gcn-slate text-sm">Project inplannen (§5)</h2>
@@ -35,7 +35,7 @@
                 @csrf
                 <div>
                     <label class="text-gcn-muted block mb-1">Project & materiaalvoorwaarde</label>
-                    <select name="project_id" x-model="projectId" @change="runCheck()" required class="w-full rounded-lg border border-gcn-border px-2.5 py-2">
+                    <select name="project_id" x-model="projectId" @change="runCheck()" required class="w-full border border-gcn-border px-2.5 py-2">
                         @foreach($projects as $p)
                             @php $mat = $p->materialStatusSummary(); @endphp
                             <option value="{{ $p->id }}">
@@ -48,11 +48,11 @@
                 <div class="grid grid-cols-2 gap-2.5">
                     <div>
                         <label class="text-gcn-muted block mb-1">Uitvoeringsdatum</label>
-                        <input type="date" name="planned_date" x-model="plannedDate" @change="runCheck()" required class="w-full rounded-lg border border-gcn-border px-2.5 py-2">
+                        <input type="date" name="planned_date" x-model="plannedDate" @change="runCheck()" required class="w-full border border-gcn-border px-2.5 py-2">
                     </div>
                     <div>
                         <label class="text-gcn-muted block mb-1">Status</label>
-                        <select name="status" x-model="status" @change="runCheck()" class="w-full rounded-lg border border-gcn-border px-2.5 py-2">
+                        <select name="status" x-model="status" @change="runCheck()" class="w-full border border-gcn-border px-2.5 py-2">
                             <option value="definitief">Definitief (vereist materiaal gereed)</option>
                             <option value="voorlopig">Voorlopig (reservering)</option>
                         </select>
@@ -60,16 +60,16 @@
                 </div>
 
                 <div class="grid grid-cols-3 gap-2">
-                    <div><label class="text-gcn-muted block mb-1">Start</label><input type="text" name="start_time" value="07:30" class="w-full rounded-lg border border-gcn-border px-2 py-1.5"></div>
-                    <div><label class="text-gcn-muted block mb-1">Einde</label><input type="text" name="end_time" value="16:00" class="w-full rounded-lg border border-gcn-border px-2 py-1.5"></div>
-                    <div><label class="text-gcn-muted block mb-1">Werkduur (u)</label><input type="number" step="0.5" name="estimated_hours" value="8" class="w-full rounded-lg border border-gcn-border px-2 py-1.5"></div>
+                    <div><label class="text-gcn-muted block mb-1">Start</label><input type="text" name="start_time" value="07:30" class="w-full border border-gcn-border px-2 py-1.5"></div>
+                    <div><label class="text-gcn-muted block mb-1">Einde</label><input type="text" name="end_time" value="16:00" class="w-full border border-gcn-border px-2 py-1.5"></div>
+                    <div><label class="text-gcn-muted block mb-1">Werkduur (u)</label><input type="number" step="0.5" name="estimated_hours" value="8" class="w-full border border-gcn-border px-2 py-1.5"></div>
                 </div>
 
                 <div>
                     <label class="text-gcn-muted block mb-1">Benodigde ploeg & vaardigheden</label>
-                    <div class="space-y-1.5 max-h-36 overflow-y-auto p-2.5 rounded-lg bg-gcn-canvas border border-gcn-border">
+                    <div class="space-y-1.5 max-h-40 overflow-y-auto p-3 rounded-xl bg-gcn-surface border border-gcn-border">
                         @foreach($monteurs as $m)
-                            <label class="flex items-start gap-2 cursor-pointer">
+                            <label class="flex items-start gap-2.5 cursor-pointer py-0.5">
                                 <input type="checkbox" name="crew_user_ids[]" value="{{ $m->id }}" x-model="crewIds" @change="runCheck()" class="mt-0.5 rounded text-gcn-green-dark">
                                 <span><strong class="font-medium text-gcn-slate">{{ $m->name }}</strong> <span class="text-gcn-muted block text-[11px]">{{ implode(', ', $m->skills ?? []) }}</span></span>
                             </label>
@@ -79,26 +79,26 @@
 
                 <div>
                     <label class="text-gcn-muted block mb-1">Beschikbare voertuigen & hulpmiddelen</label>
-                    <div class="space-y-1.5 max-h-32 overflow-y-auto p-2.5 rounded-lg bg-gcn-canvas border border-gcn-border">
+                    <div class="space-y-1.5 max-h-36 overflow-y-auto p-3 rounded-xl bg-gcn-surface border border-gcn-border">
                         @foreach($resources as $res)
-                            <label class="flex items-center gap-2 cursor-pointer">
+                            <label class="flex items-center gap-2.5 cursor-pointer py-0.5">
                                 <input type="checkbox" name="resource_ids[]" value="{{ $res->id }}" x-model="resourceIds" @change="runCheck()" class="rounded text-gcn-green-dark">
-                                <span class="text-gcn-slate">{{ $res->code }} — {{ $res->name }}</span>
+                                <span class="text-gcn-slate"><strong class="font-medium">{{ $res->code }}</strong> — {{ $res->name }}</span>
                             </label>
                         @endforeach
                     </div>
                 </div>
 
-                <input type="text" name="notes" placeholder="Opmerking voor uitvoering (optioneel)" class="w-full rounded-lg border border-gcn-border px-2.5 py-2">
+                <input type="text" name="notes" placeholder="Opmerking voor uitvoering (optioneel)" class="w-full border border-gcn-border px-2.5 py-2">
 
                 <div x-show="checkResult" x-cloak class="space-y-2">
                     <template x-if="checkResult && checkResult.conflicts.length > 0">
-                        <div class="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 space-y-1">
+                        <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-800 space-y-1">
                             <template x-for="c in checkResult.conflicts" :key="c.message"><div x-text="'• ' + c.message"></div></template>
                         </div>
                     </template>
                     <template x-if="checkResult && checkResult.warnings && checkResult.warnings.length > 0">
-                        <div class="p-2.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
+                        <div class="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 space-y-1">
                             <template x-for="w in checkResult.warnings" :key="w"><div x-text="'• ' + w"></div></template>
                         </div>
                     </template>
@@ -106,40 +106,40 @@
                         <div class="space-y-1.5">
                             <div class="text-gcn-muted font-medium">Klik op een voorgesteld alternatief om over te nemen:</div>
                             <template x-for="alt in checkResult.alternatives" :key="alt.date">
-                                <button type="button" @click="applyAlternative(alt)" class="w-full text-left p-2.5 rounded-lg bg-gcn-ice-soft border border-gcn-ice/70 hover:border-gcn-green cursor-pointer">
+                                <button type="button" @click="applyAlternative(alt)" class="w-full text-left p-2.5 rounded-xl bg-gcn-ice-soft border border-gcn-ice/70 hover:border-gcn-green cursor-pointer transition">
                                     <strong class="text-gcn-green-darker" x-text="alt.date_label"></strong> — <span x-text="alt.crew_names.join(' & ') + ' (' + alt.vehicle_name + ')'"></span>
                                 </button>
                             </template>
                         </div>
                     </template>
                     <template x-if="checkResult && checkResult.conflicts.length === 0">
-                        <div class="p-2.5 rounded-lg bg-gcn-green-soft border border-gcn-green-border text-gcn-green-darker">Geen conflicten: materiaal, ploeg en materieel beschikbaar.</div>
+                        <div class="p-2.5 rounded-xl bg-gcn-green-soft border border-gcn-green-border text-gcn-green-darker font-medium">✓ Geen conflicten: materiaal, ploeg en materieel beschikbaar.</div>
                     </template>
                 </div>
 
                 <div class="flex gap-2 pt-1">
-                    <button type="button" @click="runCheck()" class="px-3 py-2 rounded-lg border border-gcn-border text-gcn-slate font-medium hover:bg-gcn-canvas cursor-pointer">Controleer</button>
-                    <button type="submit" class="flex-1 py-2 rounded-lg bg-gcn-green-dark text-white font-semibold hover:bg-gcn-green-darker cursor-pointer">Planning opslaan</button>
+                    <button type="button" @click="runCheck()" class="btn-apple-secondary px-3.5 py-2 text-xs">Controleer</button>
+                    <button type="submit" class="btn-apple-primary flex-1 py-2 text-xs">Planning opslaan</button>
                 </div>
             </form>
         </div>
 
         {{-- Planbord lijst + Verlof --}}
         <div class="xl:col-span-2 space-y-6">
-            <div class="bg-white rounded-xl border border-gcn-border overflow-hidden">
-                <div class="px-6 py-4 border-b border-gcn-border flex items-center justify-between">
+            <div class="apple-card overflow-hidden">
+                <div class="px-6 py-4 border-b border-gcn-border/80 flex items-center justify-between">
                     <h2 class="font-semibold text-gcn-slate text-sm">Planbord</h2>
-                    <span class="text-xs text-gcn-muted">{{ $schedules->count() }} ingepland</span>
+                    <span class="px-2.5 py-0.5 rounded-full bg-gcn-canvas text-xs font-medium text-gcn-slate-light">{{ $schedules->count() }} ingepland</span>
                 </div>
-                <div class="divide-y divide-gcn-border">
+                <div class="divide-y divide-gcn-border/70">
                     @foreach($schedules as $sched)
                         @php $mat = $sched->project->materialStatusSummary(); @endphp
-                        <div class="px-6 py-4 space-y-2">
+                        <div class="px-6 py-4 space-y-2 hover:bg-gcn-surface/70 transition">
                             <div class="flex flex-wrap items-start justify-between gap-3">
                                 <div>
                                     <div class="flex flex-wrap items-center gap-2 text-xs">
-                                        <span class="font-semibold text-gcn-slate">{{ $sched->planned_date->translatedFormat('D d-m-Y') }} • {{ $sched->start_time }}–{{ $sched->end_time }}</span>
-                                        <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-gcn-canvas border border-gcn-border text-gcn-slate">
+                                        <span class="font-bold text-gcn-slate">{{ $sched->planned_date->translatedFormat('D d-m-Y') }} • {{ $sched->start_time }}–{{ $sched->end_time }}</span>
+                                        <span class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-gcn-surface border border-gcn-border text-gcn-slate">
                                             <span class="w-1.5 h-1.5 rounded-full {{ $sched->status === 'definitief' || $sched->status === 'in_uitvoering' ? 'bg-gcn-green' : 'bg-amber-400' }}"></span>
                                             {{ $sched->statusMeta()['label'] }}
                                         </span>
@@ -160,13 +160,13 @@
                                     @if($sched->status === 'voorlopig')
                                         <form action="{{ route('planning.promote', $sched) }}" method="POST">
                                             @csrf
-                                            <button type="submit" class="px-3 py-1.5 rounded-lg bg-gcn-green-dark text-white text-xs font-semibold hover:bg-gcn-green-darker cursor-pointer">Definitief inplannen</button>
+                                            <button type="submit" class="btn-apple-primary px-3 py-1.5 text-xs">Definitief inplannen</button>
                                         </form>
                                     @endif
-                                    <a href="{{ route('execution.index', ['project_id' => $sched->project_id]) }}" class="text-xs font-medium text-gcn-green-darker hover:underline">Werkpakket →</a>
+                                    <a href="{{ route('execution.index', ['project_id' => $sched->project_id]) }}" class="btn-apple-secondary px-3 py-1.5 text-xs">Werkpakket →</a>
                                 </div>
                             </div>
-                            <div class="text-xs text-gcn-slate-light flex flex-wrap gap-x-4 gap-y-1">
+                            <div class="text-xs text-gcn-slate-light flex flex-wrap gap-x-4 gap-y-1 pt-1">
                                 <span><strong>Ploeg:</strong> {{ collect($sched->crew_user_ids ?? [])->map(fn($id) => $usersMap[$id]->name ?? '#'.$id)->implode(', ') }}</span>
                                 <span><strong>Voertuig & hulpmiddelen:</strong> {{ collect($sched->resource_ids ?? [])->map(fn($id) => ($resourcesMap[$id]->code ?? '').' '.($resourcesMap[$id]->name ?? ''))->implode(', ') }}</span>
                             </div>
@@ -175,26 +175,26 @@
                 </div>
             </div>
 
-            <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-4 text-xs">
+            <div class="apple-card p-6 space-y-4 text-xs">
                 <div class="flex items-center justify-between">
                     <h3 class="font-semibold text-gcn-slate text-sm">Verlof & beschikbaarheid medewerkers</h3>
-                    <button @click="showLeaveForm = !showLeaveForm" class="text-gcn-green-darker font-medium hover:underline cursor-pointer" x-text="showLeaveForm ? 'Sluiten' : '+ Verlof / afwezigheid'"></button>
+                    <button @click="showLeaveForm = !showLeaveForm" class="btn-apple-secondary px-3 py-1.5 text-xs" x-text="showLeaveForm ? 'Sluiten' : '+ Verlof / afwezigheid'"></button>
                 </div>
 
-                <form x-show="showLeaveForm" x-cloak action="{{ route('planning.leave.store') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-4 gap-2 p-3.5 rounded-lg bg-gcn-canvas border border-gcn-border">
+                <form x-show="showLeaveForm" x-cloak x-transition action="{{ route('planning.leave.store') }}" method="POST" class="grid grid-cols-1 sm:grid-cols-4 gap-2 p-3.5 rounded-xl bg-gcn-surface border border-gcn-border">
                     @csrf
-                    <select name="user_id" required class="rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                    <select name="user_id" required class="border border-gcn-border bg-white px-2 py-1.5">
                         @foreach($monteurs as $m)<option value="{{ $m->id }}">{{ $m->name }}</option>@endforeach
                     </select>
-                    <input type="date" name="start_date" value="{{ now()->addDays(2)->format('Y-m-d') }}" required class="rounded-lg border border-gcn-border bg-white px-2 py-1.5">
-                    <input type="date" name="end_date" value="{{ now()->addDays(2)->format('Y-m-d') }}" required class="rounded-lg border border-gcn-border bg-white px-2 py-1.5">
+                    <input type="date" name="start_date" value="{{ now()->addDays(2)->format('Y-m-d') }}" required class="border border-gcn-border bg-white px-2 py-1.5">
+                    <input type="date" name="end_date" value="{{ now()->addDays(2)->format('Y-m-d') }}" required class="border border-gcn-border bg-white px-2 py-1.5">
                     <div class="flex gap-1.5">
-                        <input type="text" name="reason" required placeholder="Reden" class="w-full rounded-lg border border-gcn-border bg-white px-2 py-1.5">
-                        <button type="submit" class="px-3 rounded-lg bg-gcn-slate text-white font-semibold cursor-pointer">Opslaan</button>
+                        <input type="text" name="reason" required placeholder="Reden" class="w-full border border-gcn-border bg-white px-2 py-1.5">
+                        <button type="submit" class="btn-apple-dark px-3 text-xs">Opslaan</button>
                     </div>
                 </form>
 
-                <div class="divide-y divide-gcn-border">
+                <div class="divide-y divide-gcn-border/70">
                     @foreach($leaves as $lv)
                         <div class="py-2.5 flex justify-between items-center">
                             <span><strong class="text-gcn-slate">{{ $lv->user->name }}</strong> <span class="text-gcn-muted">— {{ $lv->reason }}</span></span>
