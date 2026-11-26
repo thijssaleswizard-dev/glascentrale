@@ -4,25 +4,29 @@
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Open Sans', ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-sans: 'Open Sans', -apple-system, BlinkMacSystemFont, 'SF Pro Text', ui-sans-serif, system-ui, sans-serif;
 
-    /* Glas Centrale Noord officiële huisstijlkleuren (glascentralenoord.nl) — rustig & gebalanceerd */
+    /* Glas Centrale Noord huisstijl — rustig, warm & Apple-geïnspireerd */
     --color-gcn-green: #3ec916;
-    --color-gcn-green-dark: #2ea80d;
-    --color-gcn-green-darker: #227c09;
-    --color-gcn-green-soft: #f2fbf0;
-    --color-gcn-green-border: #c9efbe;
+    --color-gcn-green-dark: #289b0b;
+    --color-gcn-green-darker: #1e7408;
+    --color-gcn-green-soft: #eff8ec;
+    --color-gcn-green-border: #cbe8c2;
 
-    --color-gcn-slate: #373a41;
-    --color-gcn-slate-dark: #23262b;
-    --color-gcn-slate-light: #52565f;
-    --color-gcn-muted: #7b8089;
-    --color-gcn-border: #e5e8ec;
-    --color-gcn-canvas: #f8f9fb;
+    --color-gcn-slate: #1d1d1f;
+    --color-gcn-slate-dark: #141416;
+    --color-gcn-slate-light: #4a4843;
+    --color-gcn-muted: #78746d;
+    --color-gcn-border: #e8e5de;
+    --color-gcn-canvas: #f6f5f1;
+    --color-gcn-surface: #fcfcfa;
 
-    --color-gcn-ice: #94c2e3;
-    --color-gcn-ice-muted: #afc5d2;
-    --color-gcn-ice-soft: #f3f8fc;
+    --color-gcn-ice: #8fb6cf;
+    --color-gcn-ice-muted: #aabbc6;
+    --color-gcn-ice-soft: #f3f6f8;
+
+    --shadow-apple-sm: 0 1px 2px rgba(28, 25, 23, 0.04), 0 2px 8px rgba(28, 25, 23, 0.025);
+    --shadow-apple-md: 0 2px 6px rgba(28, 25, 23, 0.04), 0 10px 28px rgba(28, 25, 23, 0.045);
 }
 
 @layer base {
@@ -31,11 +35,53 @@
         color: var(--color-gcn-slate);
         font-feature-settings: "tnum" 1;
         -webkit-font-smoothing: antialiased;
+        -moz-osx-font-smoothing: grayscale;
+    }
+
+    h1, h2, h3, h4 {
+        letter-spacing: -0.015em;
+    }
+
+    input[type="text"],
+    input[type="number"],
+    input[type="date"],
+    input[type="email"],
+    input[type="search"],
+    select,
+    textarea {
+        background-color: #ffffff;
+        border-color: var(--color-gcn-border);
+        transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease;
+    }
+
+    input[type="text"]:focus,
+    input[type="number"]:focus,
+    input[type="date"]:focus,
+    input[type="email"]:focus,
+    input[type="search"]:focus,
+    select:focus,
+    textarea:focus {
+        outline: none;
+        border-color: rgba(40, 155, 11, 0.45);
+        box-shadow: 0 0 0 3px rgba(62, 201, 22, 0.14);
     }
 
     [x-cloak] {
         display: none !important;
     }
+}
+
+.apple-card {
+    background-color: #ffffff;
+    border: 1px solid rgba(232, 229, 222, 0.85);
+    border-radius: 1rem;
+    box-shadow: var(--shadow-apple-sm);
+    transition: box-shadow 220ms ease, border-color 220ms ease, transform 220ms ease;
+}
+
+.apple-card-interactive:hover {
+    border-color: rgba(214, 209, 200, 0.95);
+    box-shadow: var(--shadow-apple-md);
 }
 
 .tabular-nums {

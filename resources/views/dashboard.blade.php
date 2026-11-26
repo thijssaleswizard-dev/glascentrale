@@ -4,18 +4,18 @@
 @section('header', 'Overzicht Bedrijfsproces')
 
 @section('content')
-<div class="space-y-8">
+<div class="space-y-9">
     {{-- Intro + acties --}}
     <div class="flex flex-wrap items-end justify-between gap-4">
         <div>
-            <h2 class="text-xl font-bold text-gcn-slate">Glas Centrale Noord — Projectoverzicht</h2>
-            <p class="text-sm text-gcn-muted mt-0.5">Gegevens één keer vastleggen: van aanvraag en calculatie naar werkvoorbereiding, bestellingen, planning en nacalculatie.</p>
+            <h2 class="text-2xl font-semibold text-gcn-slate">Glas Centrale Noord — Projectoverzicht</h2>
+            <p class="text-sm text-gcn-muted mt-1 leading-relaxed">Gegevens één keer vastleggen: van aanvraag en calculatie naar werkvoorbereiding, bestellingen, planning en nacalculatie.</p>
         </div>
         <div class="flex items-center gap-2.5">
-            <a href="{{ route('ai.index') }}" class="px-3.5 py-2 rounded-lg text-sm font-medium bg-white border border-gcn-border text-gcn-slate hover:bg-gcn-canvas transition">
+            <a href="{{ route('ai.index') }}" class="px-4 py-2 rounded-xl text-sm font-medium bg-white border border-gcn-border text-gcn-slate hover:bg-gcn-surface shadow-[0_1px_2px_rgba(28,25,23,0.03)] transition">
                 AI Aanvraag uitlezen
             </a>
-            <a href="{{ route('projects.index') }}" class="px-4 py-2 rounded-lg text-sm font-semibold bg-gcn-green-dark text-white hover:bg-gcn-green-darker transition">
+            <a href="{{ route('projects.index') }}" class="px-4 py-2 rounded-xl text-sm font-semibold bg-gcn-green-dark text-white hover:bg-gcn-green-darker shadow-[0_1px_3px_rgba(30,116,8,0.22)] transition">
                 + Nieuwe calculatie & opname
             </a>
         </div>
@@ -23,43 +23,43 @@
 
     {{-- 4 Kern-indicatoren --}}
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <a href="{{ route('orders.index') }}" class="bg-white rounded-xl border border-gcn-border p-5 hover:border-gcn-slate/30 transition">
+        <a href="{{ route('orders.index') }}" class="apple-card apple-card-interactive p-5">
             <div class="text-xs font-medium text-gcn-muted">Te bevestigen bestelmaten</div>
-            <div class="mt-2 flex items-baseline gap-2">
-                <span class="text-2xl font-bold text-gcn-slate tabular-nums">{{ $openMeasurementsCount }}</span>
+            <div class="mt-2.5 flex items-baseline gap-2">
+                <span class="text-2xl font-semibold text-gcn-slate tabular-nums">{{ $openMeasurementsCount }}</span>
                 <span class="text-xs {{ $openMeasurementsCount > 0 ? 'text-amber-700 font-medium' : 'text-gcn-muted' }}">
                     {{ $openMeasurementsCount > 0 ? 'geblokkeerd voor bestelling' : 'gecontroleerd' }}
                 </span>
             </div>
         </a>
 
-        <a href="{{ route('ai.index') }}" class="bg-white rounded-xl border border-gcn-border p-5 hover:border-gcn-slate/30 transition">
+        <a href="{{ route('ai.index') }}" class="apple-card apple-card-interactive p-5">
             <div class="text-xs font-medium text-gcn-muted">AI-voorstellen ter controle</div>
-            <div class="mt-2 flex items-baseline gap-2">
-                <span class="text-2xl font-bold text-gcn-slate tabular-nums">{{ $pendingAiCount }}</span>
+            <div class="mt-2.5 flex items-baseline gap-2">
+                <span class="text-2xl font-semibold text-gcn-slate tabular-nums">{{ $pendingAiCount }}</span>
                 <span class="text-xs text-gcn-muted">wacht op vrijgave</span>
             </div>
         </a>
 
-        <a href="{{ route('robaws.index') }}" class="bg-white rounded-xl border border-gcn-border p-5 hover:border-gcn-slate/30 transition">
+        <a href="{{ route('robaws.index') }}" class="apple-card apple-card-interactive p-5">
             <div class="text-xs font-medium text-gcn-muted">Robaws koppeling</div>
-            <div class="mt-2 flex items-baseline gap-2">
-                <span class="text-2xl font-bold {{ $failedSyncCount > 0 ? 'text-red-600' : 'text-gcn-slate' }} tabular-nums">{{ $failedSyncCount }}</span>
+            <div class="mt-2.5 flex items-baseline gap-2">
+                <span class="text-2xl font-semibold {{ $failedSyncCount > 0 ? 'text-red-600' : 'text-gcn-slate' }} tabular-nums">{{ $failedSyncCount }}</span>
                 <span class="text-xs text-gcn-muted">{{ $failedSyncCount > 0 ? 'storing te herverwerken' : 'synchroon' }}</span>
             </div>
         </a>
 
-        <div class="bg-white rounded-xl border border-gcn-border p-5">
+        <div class="apple-card p-5">
             <div class="text-xs font-medium text-gcn-muted">Nulmeting calculatietijd (§10)</div>
-            <div class="mt-2 flex items-baseline gap-2">
-                <span class="text-2xl font-bold text-gcn-slate tabular-nums">{{ $avgCalcMinutes }} min</span>
+            <div class="mt-2.5 flex items-baseline gap-2">
+                <span class="text-2xl font-semibold text-gcn-slate tabular-nums">{{ $avgCalcMinutes }} min</span>
                 <span class="text-xs font-semibold text-gcn-green-darker">-{{ $timeSavedPct }}% t.o.v. Excel ({{ $baselineMinutes }}m)</span>
             </div>
         </div>
     </div>
 
     {{-- Gewenst bedrijfsproces (§2) --}}
-    <div class="bg-white rounded-xl border border-gcn-border p-2 grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-gcn-border">
+    <div class="apple-card p-2 grid grid-cols-2 sm:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-gcn-border/70">
         @php
             $steps = [
                 ['label' => 'Calculatie & Offerte', 'count' => $pipelineCounts['aanvraag_calculatie'], 'href' => route('projects.index', ['status' => 'calculatie'])],
@@ -70,24 +70,24 @@
             ];
         @endphp
         @foreach($steps as $i => $s)
-            <a href="{{ $s['href'] }}" class="px-4 py-3 flex items-center justify-between hover:bg-gcn-canvas/70 rounded-lg transition">
+            <a href="{{ $s['href'] }}" class="px-4 py-3 flex items-center justify-between hover:bg-gcn-canvas/80 rounded-xl transition">
                 <span class="text-xs font-medium text-gcn-slate-light">
                     <span class="text-gcn-muted mr-1">{{ $i + 1 }}.</span>{{ $s['label'] }}
                 </span>
-                <span class="text-sm font-bold text-gcn-slate tabular-nums">{{ $s['count'] }}</span>
+                <span class="text-sm font-semibold text-gcn-slate tabular-nums">{{ $s['count'] }}</span>
             </a>
         @endforeach
     </div>
 
     {{-- Lopende Projecten --}}
-    <div class="bg-white rounded-xl border border-gcn-border overflow-hidden">
-        <div class="px-6 py-4 border-b border-gcn-border flex items-center justify-between">
+    <div class="apple-card overflow-hidden">
+        <div class="px-6 py-4 border-b border-gcn-border/70 flex items-center justify-between">
             <h3 class="font-semibold text-gcn-slate text-sm">Projecten</h3>
             <a href="{{ route('projects.index') }}" class="text-xs font-medium text-gcn-green-darker hover:underline">Alle projecten →</a>
         </div>
         <div class="overflow-x-auto">
             <table class="w-full text-sm text-left">
-                <thead class="text-xs text-gcn-muted border-b border-gcn-border bg-gcn-canvas/50">
+                <thead class="text-xs text-gcn-muted border-b border-gcn-border/70 bg-gcn-surface">
                     <tr>
                         <th class="px-6 py-3 font-medium">Calculatienr. & Klant</th>
                         <th class="px-4 py-3 font-medium">Status</th>
@@ -96,7 +96,7 @@
                         <th class="px-6 py-3 font-medium text-right">Offerte incl. BTW</th>
                     </tr>
                 </thead>
-                <tbody class="divide-y divide-gcn-border">
+                <tbody class="divide-y divide-gcn-border/60">
                     @foreach($projects as $project)
                         @php
                             $v = $project->versions->first();
@@ -104,7 +104,7 @@
                             $totalEl = $project->elements->count();
                             $mat = $project->materialStatusSummary();
                         @endphp
-                        <tr class="hover:bg-gcn-canvas/50 transition">
+                        <tr class="hover:bg-gcn-canvas/55 transition">
                             <td class="px-6 py-4">
                                 <a href="{{ route('projects.show', $project) }}" class="font-semibold text-gcn-slate hover:text-gcn-green-darker">
                                     {{ $project->calculation_number }}
@@ -138,7 +138,7 @@
 
     {{-- Onderste rij: Vandaag in uitvoering + Recente wijzigingshistorie --}}
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-4">
+        <div class="apple-card p-6 space-y-4">
             <div class="flex items-center justify-between">
                 <h3 class="font-semibold text-gcn-slate text-sm">Vandaag in uitvoering</h3>
                 <a href="{{ route('execution.index') }}" class="text-xs font-medium text-gcn-green-darker hover:underline">Uitvoering & Werkpakket →</a>
@@ -158,7 +158,7 @@
             @endforelse
         </div>
 
-        <div class="bg-white rounded-xl border border-gcn-border p-6 space-y-3">
+        <div class="apple-card p-6 space-y-3">
             <div class="flex items-center justify-between">
                 <h3 class="font-semibold text-gcn-slate text-sm">Wijzigingshistorie (§9)</h3>
                 <a href="{{ route('settings.index') }}" class="text-xs font-medium text-gcn-muted hover:text-gcn-slate">Volledig log →</a>
