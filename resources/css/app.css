@@ -4,42 +4,51 @@
 @source '../../storage/framework/views/*.php';
 
 @theme {
-    --font-sans: 'Open Sans', -apple-system, BlinkMacSystemFont, 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, ui-sans-serif, system-ui, sans-serif;
+    --font-display: 'Space Grotesk', 'Inter', ui-sans-serif, system-ui, sans-serif;
 
-    /* Glas Centrale Noord × Filament Admin Panel Palet (warm-neutraal & strak) */
+    /* Glas Centrale Noord (glascentralenoord.nl) — Rustige, gebalanceerde uitvoering */
+    --color-gcn-ink: #26292e;
+    --color-gcn-ink-soft: #373a41;
+    --color-gcn-ink-border: #484b50;
+
+    --color-gcn-accent: #2b9610;
+    --color-gcn-accent-hover: #227a0c;
+    --color-gcn-accent-soft: #f2f9f0;
+
     --color-gcn-green: #3ec916;
-    --color-gcn-green-dark: #258e0a;
-    --color-gcn-green-darker: #1b6807;
-    --color-gcn-green-soft: #eef9ec;
-    --color-gcn-green-border: #bfe5b6;
+    --color-gcn-green-dark: #2b9610;
+    --color-gcn-green-darker: #1f6f0b;
+    --color-gcn-green-soft: #f2f9f0;
+    --color-gcn-green-border: #d3ecd0;
 
-    --color-gcn-slate: #18181b;
-    --color-gcn-slate-dark: #09090b;
-    --color-gcn-slate-light: #3f3f46;
-    --color-gcn-muted: #71717a;
-    --color-gcn-border: #e4e4e7;
-    --color-gcn-canvas: #f6f6f3;
-    --color-gcn-surface: #fafafa;
+    --color-gcn-slate: #373a41;
+    --color-gcn-slate-dark: #26292e;
+    --color-gcn-slate-light: #52565e;
+    --color-gcn-muted: #7b8089;
+    --color-gcn-border: #e3e6ea;
+    --color-gcn-canvas: #f6f7f9;
+    --color-gcn-surface: #fafbfc;
 
-    --color-gcn-ice: #38bdf8;
-    --color-gcn-ice-muted: #94a3b8;
-    --color-gcn-ice-soft: #f0f9ff;
-
-    --shadow-fi-card: 0 1px 2px 0 rgba(9, 9, 11, 0.04), 0 0 0 1px rgba(9, 9, 11, 0.06);
-    --shadow-fi-card-hover: 0 4px 12px -2px rgba(9, 9, 11, 0.07), 0 0 0 1px rgba(9, 9, 11, 0.09);
+    --color-gcn-ice: #afc5d2;
+    --color-gcn-ice-strong: #89a8ba;
+    --color-gcn-ice-muted: #9398a1;
+    --color-gcn-ice-soft: #f1f5f8;
 }
 
 @layer base {
     body {
         background-color: var(--color-gcn-canvas);
         color: var(--color-gcn-slate);
-        font-feature-settings: "tnum" 1;
+        font-size: 14px;
+        font-feature-settings: "cv02", "cv03", "cv04", "cv11", "tnum" 1;
         -webkit-font-smoothing: antialiased;
         -moz-osx-font-smoothing: grayscale;
     }
 
-    h1, h2, h3, h4 {
-        letter-spacing: -0.018em;
+    h1, h2, h3, .font-display {
+        font-family: var(--font-display);
+        letter-spacing: -0.02em;
     }
 
     input[type="text"],
@@ -49,10 +58,10 @@
     input[type="search"],
     select,
     textarea {
-        background-color: #ffffff;
-        border: 1px solid #d4d4d8;
-        border-radius: 0.5rem;
-        box-shadow: 0 1px 2px 0 rgba(9, 9, 11, 0.04);
+        background-color: #FFFFFF;
+        border: 1px solid #dce0e5;
+        border-radius: 10px;
+        min-height: 40px;
         transition: border-color 150ms ease, box-shadow 150ms ease;
     }
 
@@ -64,8 +73,8 @@
     select:focus,
     textarea:focus {
         outline: none;
-        border-color: var(--color-gcn-green-dark);
-        box-shadow: 0 0 0 2px rgba(37, 142, 10, 0.18);
+        border-color: #89a8ba;
+        box-shadow: 0 0 0 3px rgba(175, 197, 210, 0.25);
     }
 
     [x-cloak] {
@@ -73,166 +82,202 @@
     }
 }
 
-/* Filament Section / Table / Stat Card (`fi-section`, `fi-ta-ctn`) */
-.apple-card,
-.fi-section {
-    background-color: #ffffff;
-    border-radius: 0.75rem;
-    border: 1px solid rgba(9, 9, 11, 0.07);
-    box-shadow: 0 1px 3px 0 rgba(9, 9, 11, 0.04), 0 1px 2px -1px rgba(9, 9, 11, 0.04);
-    transition: box-shadow 150ms ease, border-color 150ms ease;
+/* Rustige, lichte kaarten met subtiele schaduw */
+.fi-section,
+.gcn-card {
+    background-color: #FFFFFF;
+    border-radius: 14px;
+    border: 1px solid #e3e6ea;
+    box-shadow: 0 1px 2px rgba(35, 38, 43, 0.03);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
 }
 
-.apple-card-interactive:hover,
-.fi-section-interactive:hover {
-    border-color: rgba(9, 9, 11, 0.14);
-    box-shadow: 0 4px 12px -2px rgba(9, 9, 11, 0.07), 0 2px 4px -2px rgba(9, 9, 11, 0.04);
+.fi-section-interactive:hover,
+.gcn-card-interactive:hover {
+    border-color: #c5d3dc;
+    box-shadow: 0 4px 14px -4px rgba(35, 38, 43, 0.06);
 }
 
-/* Filament Badges (`fi-badge`) */
-.fi-badge {
+/* Subtiele antraciet-kaart (alleen waar nodig, zonder felle gloed) */
+.gcn-dark-surface {
+    background-color: #2c3036;
+    color: #FFFFFF;
+    border-radius: 14px;
+    border: 1px solid #373b42;
+    box-shadow: 0 4px 16px -6px rgba(35, 38, 43, 0.14);
+}
+
+/* Subtiel technisch ruitraster */
+.blueprint-grid {
+    background-color: #f8fafb;
+    background-image:
+        linear-gradient(to right, rgba(175, 197, 210, 0.13) 1px, transparent 1px),
+        linear-gradient(to bottom, rgba(175, 197, 210, 0.13) 1px, transparent 1px);
+    background-size: 16px 16px;
+}
+
+/* Rustig gestreept blok voor voorlopige planning */
+.plan-provisional {
+    background: repeating-linear-gradient(
+        -45deg,
+        #fdfaf3,
+        #fdfaf3 8px,
+        #f7efe0 8px,
+        #f7efe0 16px
+    );
+    border: 1px dashed #d49b38;
+    color: #7c4d08;
+}
+
+/* Zachte, gedempte status-pills */
+.fi-badge,
+.gcn-pill {
     display: inline-flex;
     align-items: center;
     gap: 0.35rem;
-    padding: 0.15rem 0.5rem;
-    font-size: 0.75rem;
+    padding: 0.2rem 0.6rem;
+    font-size: 11.5px;
     font-weight: 600;
-    line-height: 1.25rem;
-    border-radius: 0.375rem;
+    line-height: 1.3;
+    border-radius: 9999px;
     white-space: nowrap;
 }
 
-.fi-badge-success {
-    background-color: #eef9ec;
-    color: #1b6807;
-    box-shadow: inset 0 0 0 1px rgba(37, 142, 10, 0.25);
+.fi-badge-info,
+.gcn-pill-info {
+    background-color: #f1f5f8;
+    color: #465a69;
 }
 
-.fi-badge-warning {
-    background-color: #fffbeb;
-    color: #b45309;
-    box-shadow: inset 0 0 0 1px rgba(217, 119, 6, 0.25);
+.fi-badge-warning,
+.gcn-pill-warn {
+    background-color: #fcf4e3;
+    color: #85520a;
 }
 
-.fi-badge-danger {
-    background-color: #fef2f2;
-    color: #b91c1c;
-    box-shadow: inset 0 0 0 1px rgba(220, 38, 38, 0.22);
+.fi-badge-success,
+.gcn-pill-ok {
+    background-color: #f1f8ef;
+    color: #236e0f;
 }
 
-.fi-badge-info {
-    background-color: #f0f9ff;
-    color: #0369a1;
-    box-shadow: inset 0 0 0 1px rgba(2, 132, 199, 0.22);
+.fi-badge-danger,
+.gcn-pill-err {
+    background-color: #fbecec;
+    color: #b8322f;
 }
 
-.fi-badge-gray {
-    background-color: #f4f4f5;
-    color: #3f3f46;
-    box-shadow: inset 0 0 0 1px rgba(113, 113, 122, 0.22);
+.gcn-pill-ai {
+    background-color: #f1f5f8;
+    color: #373a41;
 }
 
-/* Filament Buttons (`fi-btn`) */
-.btn-apple-primary,
-.fi-btn-primary {
+.fi-badge-gray,
+.gcn-pill-gray {
+    background-color: #f1f3f5;
+    color: #52565e;
+}
+
+/* Rustige, matte knoppen */
+.fi-btn-primary,
+.btn-gcn-primary {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 0.45rem;
-    background-color: var(--color-gcn-green-dark);
-    color: #ffffff;
+    min-height: 40px;
+    padding: 0.45rem 1rem;
+    background-color: #2b9610;
+    color: #FFFFFF;
     font-weight: 600;
-    border-radius: 0.5rem;
-    box-shadow: 0 1px 2px 0 rgba(9, 9, 11, 0.08), inset 0 1px 0 0 rgba(255, 255, 255, 0.16);
-    transition: background-color 150ms ease, box-shadow 150ms ease;
-    cursor: pointer;
-}
-
-.btn-apple-primary:hover,
-.fi-btn-primary:hover {
-    background-color: var(--color-gcn-green-darker);
-}
-
-.btn-apple-secondary,
-.fi-btn-secondary {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    background-color: #ffffff;
-    color: #27272a;
-    font-weight: 600;
-    border: 1px solid #d4d4d8;
-    border-radius: 0.5rem;
-    box-shadow: 0 1px 2px 0 rgba(9, 9, 11, 0.04);
-    transition: background-color 150ms ease, border-color 150ms ease;
-    cursor: pointer;
-}
-
-.btn-apple-secondary:hover,
-.fi-btn-secondary:hover {
-    background-color: #fafafa;
-    border-color: #a1a1aa;
-}
-
-.btn-apple-dark,
-.fi-btn-dark {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    gap: 0.45rem;
-    background-color: #18181b;
-    color: #ffffff;
-    font-weight: 600;
-    border-radius: 0.5rem;
-    box-shadow: 0 1px 2px 0 rgba(9, 9, 11, 0.12);
+    border-radius: 10px;
+    box-shadow: 0 1px 2px rgba(35, 38, 43, 0.08);
     transition: background-color 150ms ease;
     cursor: pointer;
 }
 
-.btn-apple-dark:hover,
-.fi-btn-dark:hover {
-    background-color: #27272a;
+.fi-btn-primary:hover,
+.btn-gcn-primary:hover {
+    background-color: #237d0c;
 }
 
-/* Filament Tabs (`fi-tabs`) */
-.apple-segment,
+.fi-btn-secondary,
+.btn-gcn-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 40px;
+    padding: 0.45rem 0.95rem;
+    background-color: #FFFFFF;
+    color: #373a41;
+    font-weight: 500;
+    border: 1px solid #dce0e5;
+    border-radius: 10px;
+    transition: background-color 150ms ease, border-color 150ms ease;
+    cursor: pointer;
+}
+
+.fi-btn-secondary:hover,
+.btn-gcn-secondary:hover {
+    background-color: #f8f9fa;
+    border-color: #c2ccd4;
+}
+
+.fi-btn-dark,
+.btn-gcn-dark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.45rem;
+    min-height: 40px;
+    padding: 0.45rem 0.95rem;
+    background-color: #373a41;
+    color: #FFFFFF;
+    font-weight: 600;
+    border-radius: 10px;
+    transition: background-color 150ms ease;
+    cursor: pointer;
+}
+
+.fi-btn-dark:hover,
+.btn-gcn-dark:hover {
+    background-color: #282b30;
+}
+
+/* Rustige Segmented Filter Controls */
 .fi-tabs {
     display: inline-flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.25rem;
-    background-color: #f4f4f5;
-    border: 1px solid rgba(9, 9, 11, 0.06);
-    border-radius: 0.625rem;
+    gap: 0.2rem;
+    padding: 0.22rem;
+    background-color: #eef0f3;
+    border-radius: 10px;
 }
 
-.apple-segment-item,
 .fi-tabs-item {
     display: inline-flex;
     align-items: center;
-    gap: 0.4rem;
-    padding: 0.375rem 0.75rem;
-    border-radius: 0.45rem;
-    font-size: 0.75rem;
-    font-weight: 600;
-    color: #52525b;
+    gap: 0.35rem;
+    padding: 0.4rem 0.8rem;
+    border-radius: 8px;
+    font-size: 12.5px;
+    font-weight: 500;
+    color: #686d76;
     transition: all 150ms ease;
     cursor: pointer;
 }
 
-.apple-segment-item:hover,
 .fi-tabs-item:hover {
-    color: #18181b;
-    background-color: rgba(255, 255, 255, 0.55);
+    color: #26292e;
 }
 
-.apple-segment-item-active,
 .fi-tabs-item-active {
-    background-color: #ffffff;
-    color: var(--color-gcn-green-darker);
-    box-shadow: 0 1px 2px 0 rgba(9, 9, 11, 0.06), 0 0 0 1px rgba(9, 9, 11, 0.04);
+    background-color: #FFFFFF;
+    color: #26292e;
+    font-weight: 600;
+    box-shadow: 0 1px 2px rgba(35, 38, 43, 0.06);
 }
 
 .tabular-nums {
@@ -244,6 +289,6 @@
         display: none !important;
     }
     body {
-        background: #ffffff !important;
+        background: #FFFFFF !important;
     }
 }
