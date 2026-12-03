@@ -25,6 +25,7 @@ Route::prefix('projecten')->name('projects.')->group(function () {
     Route::delete('/{project}/elementen/{element}', [ProjectController::class, 'destroyElement'])->name('elements.destroy');
     Route::post('/{project}/elementen/{element}/herbevestig', [ProjectController::class, 'confirmReconfirmation'])->name('elements.reconfirm');
     Route::post('/{project}/elementen/{element}/bestelmaat', [ProjectController::class, 'confirmOrderMeasurement'])->name('elements.confirm-measurement');
+    Route::post('/{project}/bestelmaten-alles', [ProjectController::class, 'confirmAllMeasurements'])->name('elements.confirm-all-measurements');
 
     Route::post('/{project}/versies', [ProjectController::class, 'createVersion'])->name('versions.store');
     Route::post('/{project}/werkpakket', [ProjectController::class, 'generateWorkPackage'])->name('work-package.generate');
@@ -35,9 +36,11 @@ Route::prefix('projecten')->name('projects.')->group(function () {
 Route::prefix('bestellingen')->name('orders.')->group(function () {
     Route::get('/', [OrderController::class, 'index'])->name('index');
     Route::post('/project/{project}/genereer', [OrderController::class, 'generateProposals'])->name('generate');
+    Route::get('/{order}', [OrderController::class, 'show'])->name('show');
     Route::post('/{order}/vrijgeven', [OrderController::class, 'release'])->name('release');
     Route::put('/{order}/status', [OrderController::class, 'updateStatus'])->name('update-status');
     Route::get('/{order}/print', [OrderController::class, 'printOrder'])->name('print');
+    Route::get('/{order}/csv', [OrderController::class, 'exportCsv'])->name('csv');
 });
 
 // Personeelsplanning & Materieel

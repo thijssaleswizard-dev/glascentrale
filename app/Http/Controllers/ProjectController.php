@@ -2,13 +2,18 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AiExtraction;
 use App\Models\CalculationVersion;
 use App\Models\Customer;
+use App\Models\FleetResource;
 use App\Models\PriceList;
 use App\Models\Project;
 use App\Models\ProjectElement;
+use App\Models\User;
 use App\Services\AuditService;
 use App\Services\CalculationRuleEngine;
+use App\Services\PlanningService;
+use App\Services\RobawsSyncService;
 use App\Support\RoleContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -17,12 +22,16 @@ use Illuminate\View\View;
 
 class ProjectController extends Controller
 {
-    public function __construct(private readonly CalculationRuleEngine $engine) {}
+    public function __construct(
+        private readonly CalculationRuleEngine $engine,
+        private readonly RobawsSyncService $robaws,
+        private readonly PlanningService $planning,
+    ) {}
 
     public function index(Request $request): View
     {
         $statusFilter = $request->query('status');
-        $projects = Project::with(['customer', 'elements', 'versions', 'supplierOrders', 'priceList'])
+        $projects = Project::with(['customer', 'elements', 'versions', 'supplierOrders', 'schedules', 'priceList', 'aiExtractions'])
             ->when($statusFilter, fn ($q) => $q->where('status', $statusFilter))
             ->latest()
             ->get();
@@ -87,11 +96,12 @@ class ProjectController extends Controller
             'priceList',
             'elements',
             'versions.priceList',
-            'supplierOrders',
+            'supplierOrders.aiExtractions',
             'schedules.planner',
             'executionLogs.user',
             'robawsSyncLogs',
             'auditLogs',
+            'aiExtractions',
         ]);
 
         $totals = $this->engine->recalculateProject($project, false);
@@ -122,7 +132,9 @@ class ProjectController extends Controller
             'actual_margin_pct' => $actualMarginPct,
         ];
 
-        $activeTab = $request->query('tab', 'calculatie');
+        $activeTab = $request->query('tab', $this->recommendedTab($project));
+        $monteurs = User::with('leaves')->where('role', 'monteur')->orderBy('name')->get();
+        $resources = FleetResource::where('is_active', true)->orderBy('type')->orderBy('code')->get();
 
         return view('projects.show', [
             'project' => $project,
@@ -133,7 +145,25 @@ class ProjectController extends Controller
             'clientRules' => $this->engine->clientRulesPayload(),
             'priceLists' => PriceList::orderByDesc('effective_from')->get(),
             'approvedVersion' => $approvedVersion,
+            'monteurs' => $monteurs,
+            'resources' => $resources,
+            'usersMap' => $monteurs->keyBy('id'),
+            'resourcesMap' => $resources->keyBy('id'),
+            'requiredSkills' => $this->planning->requiredSkillsForProject($project),
         ]);
+    }
+
+    private function recommendedTab(Project $project): string
+    {
+        return match ($project->status) {
+            'opdracht', 'werkvoorbereiding' => $project->allOrderMeasurementsConfirmed() && $project->supplierOrders->isNotEmpty()
+                ? 'bestellingen'
+                : 'werkvoorbereiding',
+            'besteld' => $project->materialStatusSummary()['ready'] ? 'planning' : 'bestellingen',
+            'ingepland' => 'planning',
+            'in_uitvoering', 'gereed' => 'uitvoering',
+            default => 'calculatie',
+        };
     }
 
     public function update(Request $request, Project $project): RedirectResponse
@@ -236,7 +266,7 @@ class ProjectController extends Controller
             'element_toegevoegd',
             'ProjectElement',
             $element->id,
-            "Element {$element->element_code} ({$element->quantity}× {$element->width_mm}×{$element->height_mm} mm, ".CalculationRuleEngine::NEW_SOLUTIONS[$element->new_solution].") toegevoegd.",
+            "Element {$element->element_code} ({$element->quantity}× {$element->width_mm}×{$element->height_mm} mm, ".CalculationRuleEngine::NEW_SOLUTIONS[$element->new_solution].') toegevoegd.',
             $project->id
         );
 
@@ -368,6 +398,63 @@ class ProjectController extends Controller
             ->with('status', "Definitieve bestelmaat voor {$element->element_code} bevestigd door {$user->name}.");
     }
 
+    public function confirmAllMeasurements(Project $project): RedirectResponse
+    {
+        $project->load('elements');
+        $user = RoleContext::currentUser();
+        $confirmed = 0;
+        $skippedPhoto = [];
+        $skippedReconfirm = [];
+
+        foreach ($project->elements as $element) {
+            if ($element->measurement_status === 'bestelmaat_gecontroleerd') {
+                continue;
+            }
+            if ($element->requires_reconfirmation) {
+                $skippedReconfirm[] = $element->element_code;
+
+                continue;
+            }
+            if ($element->measurement_status === 'indicatief_foto') {
+                $skippedPhoto[] = $element->element_code;
+
+                continue;
+            }
+
+            $element->update([
+                'order_width_mm' => $element->order_width_mm ?? max(150, $element->width_mm - 6),
+                'order_height_mm' => $element->order_height_mm ?? max(150, $element->height_mm - 6),
+                'measurement_status' => 'bestelmaat_gecontroleerd',
+                'measurement_confirmed_by' => $user->name,
+                'measurement_confirmed_at' => now(),
+            ]);
+            $confirmed++;
+        }
+
+        $this->engine->recalculateProject($project, true);
+
+        if ($confirmed > 0) {
+            AuditService::record(
+                'bestelmaten_batch_bevestigd',
+                'Project',
+                $project->id,
+                "{$confirmed} calculatiematen bevestigd als bestelmaat door {$user->name}.",
+                $project->id
+            );
+        }
+
+        $msg = "{$confirmed} calculatiema(a)t(en) bevestigd als definitieve bestelmaat.";
+        if (! empty($skippedPhoto)) {
+            $msg .= ' Let op: fotomaat '.implode(', ', $skippedPhoto).' is bewust overgeslagen en vereist fysieke maatcontrole.';
+        }
+        if (! empty($skippedReconfirm)) {
+            $msg .= ' Bevestig eerst gewijzigde keuzes bij '.implode(', ', $skippedReconfirm).'.';
+        }
+
+        return redirect()->route('projects.show', ['project' => $project, 'tab' => 'werkvoorbereiding'])
+            ->with('status', $msg);
+    }
+
     public function destroyElement(Project $project, ProjectElement $element): RedirectResponse
     {
         abort_unless($element->project_id === $project->id, 404);
@@ -403,18 +490,23 @@ class ProjectController extends Controller
             ]);
         }
 
+        $this->robaws->syncProjectEntity($project->fresh(), 'offerte');
+        if ($approve) {
+            $this->robaws->syncProjectEntity($project->fresh(), 'project');
+        }
+
         AuditService::record(
             'offerteversie_vastgelegd',
             'CalculationVersion',
             $version->id,
-            "Offerteversie v{$version->version_number} (\"{$version->label}\") vergrendeld met prijslijst {$version->price_list_code} (€ ".number_format((float) $version->total_incl_vat, 2, ',', '.').' incl. BTW).',
+            "Offerteversie v{$version->version_number} (\"{$version->label}\") vergrendeld met prijslijst {$version->price_list_code} (€ ".number_format((float) $version->total_incl_vat, 2, ',', '.').' incl. BTW) en gesynchroniseerd met Robaws.',
             $project->id
         );
 
         return redirect()->route('projects.show', ['project' => $project, 'tab' => $approve ? 'werkvoorbereiding' : 'calculatie'])
             ->with('status', $approve
-                ? "Offerteversie v{$version->version_number} goedgekeurd! Project is nu Opdracht en het werkpakket is aangemaakt."
-                : "Offerteversie v{$version->version_number} vastgelegd (prijzen vergrendeld op {$version->price_list_code}).");
+                ? "Offerte v{$version->version_number} goedgekeurd, werkpakket aangemaakt en synchroon doorgezet naar Robaws."
+                : "Offerteversie v{$version->version_number} vergrendeld op {$version->price_list_code} en gesynchroniseerd met Robaws.");
     }
 
     public function generateWorkPackage(Project $project): RedirectResponse
@@ -434,16 +526,20 @@ class ProjectController extends Controller
             ]);
         });
 
+        $freshProject = $project->fresh();
+        $this->robaws->syncProjectEntity($freshProject, 'offerte');
+        $this->robaws->syncProjectEntity($freshProject, 'project');
+
         AuditService::record(
             'werkpakket_aangemaakt',
             'Project',
             $project->id,
-            "Werkpakket aangemaakt op basis van goedgekeurde offerteversie v{$latestVersion->version_number} — zonder dubbele invoer.",
+            "Werkpakket aangemaakt o.b.v. offerteversie v{$latestVersion->version_number} en synchroon gekoppeld in Robaws.",
             $project->id
         );
 
         return redirect()->route('projects.show', ['project' => $project, 'tab' => 'werkvoorbereiding'])
-            ->with('status', "Werkpakket gegenereerd o.b.v. offerteversie v{$latestVersion->version_number}. Controleer nu de definitieve bestelmaten.");
+            ->with('status', 'Opdracht bevestigd & werkpakket aangemaakt (Robaws synchroon bijgewerkt). Controleer nu de definitieve bestelmaten.');
     }
 
     public function printOffer(Project $project, ?CalculationVersion $version = null): View

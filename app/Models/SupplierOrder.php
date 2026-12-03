@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class SupplierOrder extends Model
 {
@@ -33,6 +34,11 @@ class SupplierOrder extends Model
     public function project(): BelongsTo
     {
         return $this->belongsTo(Project::class);
+    }
+
+    public function aiExtractions(): HasMany
+    {
+        return $this->hasMany(AiExtraction::class, 'supplier_order_id')->orderByDesc('created_at');
     }
 
     public function statusMeta(): array

@@ -638,7 +638,7 @@ class CalculationRuleEngine
                 ? "Let op: er zijn al {$activeOrders} vrijgegeven leveranciersbestelling(en). Controleer of een wijzigings- of nabestelling nodig is!"
                 : ($hasChanges ? 'Bestelvoorstel wordt automatisch bijgewerkt op basis van de nieuwe maten/samenstelling.' : 'Geen impact op bestellingen.'),
             'planning_impact' => $hasChanges && abs($hoursDelta) >= 0.5 && $activeSchedules > 0
-                ? "Let op: de geraamde werkduur wijzigt met ".($hoursDelta > 0 ? '+' : '')."{$hoursDelta} uur terwijl er al {$activeSchedules} definitieve planning(en) staan."
+                ? 'Let op: de geraamde werkduur wijzigt met '.($hoursDelta > 0 ? '+' : '')."{$hoursDelta} uur terwijl er al {$activeSchedules} definitieve planning(en) staan."
                 : ($hasChanges ? 'Geraamde uren voor planning zijn bijgewerkt.' : 'Geen impact op planning.'),
         ];
     }

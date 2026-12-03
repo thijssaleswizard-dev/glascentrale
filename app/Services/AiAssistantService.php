@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Models\AiExtraction;
 use App\Models\SupplierOrder;
+use Carbon\Carbon;
 
 class AiAssistantService
 {
@@ -228,7 +229,7 @@ class AiAssistantService
 
         $requestedStr = $order->requested_delivery_date->format('Y-m-d');
         if ($confirmedDate && $confirmedDate !== $requestedStr) {
-            $diffDays = $order->requested_delivery_date->diffInDays(\Carbon\Carbon::parse($confirmedDate), false);
+            $diffDays = $order->requested_delivery_date->diffInDays(Carbon::parse($confirmedDate), false);
             $discrepancies[] = [
                 'scope' => 'Leverdatum',
                 'severity' => $diffDays > 0 ? 'kritiek' : 'waarschuwing',
@@ -253,6 +254,7 @@ class AiAssistantService
                     'confirmed' => 'Niet aangetroffen op bevestiging',
                     'message' => "Element {$code} ontbreekt in de leveranciersbevestiging!",
                 ];
+
                 continue;
             }
 

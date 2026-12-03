@@ -97,6 +97,146 @@ class Project extends Model
         return $this->hasMany(AuditLog::class)->orderByDesc('created_at');
     }
 
+    public function aiExtractions(): HasMany
+    {
+        return $this->hasMany(AiExtraction::class)->orderByDesc('created_at');
+    }
+
+    /**
+     * Bepaal synchroon de actuele ketenstap en eerstvolgende actie conform de offerteflow.
+     *
+     * @return array{step: int, tab: string, label: string, cta: string, tone: string}
+     */
+    public function nextChainAction(): array
+    {
+        if ($this->status === 'gereed') {
+            return [
+                'step' => 5,
+                'tab' => 'uitvoering',
+                'label' => 'Opgeleverd · nacalculatie gereed',
+                'cta' => 'Nacalculatie',
+                'tone' => 'success',
+            ];
+        }
+
+        if ($this->elements->isEmpty()) {
+            return [
+                'step' => 1,
+                'tab' => 'calculatie',
+                'label' => 'Nog geen ruiten opgenomen',
+                'cta' => 'Ruiten opnemen',
+                'tone' => 'info',
+            ];
+        }
+
+        if (! $this->isPostOrder() && ! $this->work_package_generated_at) {
+            return [
+                'step' => 1,
+                'tab' => 'calculatie',
+                'label' => 'Calculatie gereed · wacht op akkoord',
+                'cta' => 'Opdracht & werkpakket',
+                'tone' => 'info',
+            ];
+        }
+
+        if (! $this->allOrderMeasurementsConfirmed()) {
+            $openCount = $this->elements->filter(fn (ProjectElement $el) => $el->measurement_status !== 'bestelmaat_gecontroleerd' || $el->requires_reconfirmation)->count();
+            $hasPhoto = $this->elements->contains('measurement_status', 'indicatief_foto');
+
+            return [
+                'step' => 2,
+                'tab' => 'werkvoorbereiding',
+                'label' => $hasPhoto
+                    ? "Fotomaat fysiek nameten ({$openCount} open)"
+                    : "{$openCount} bestel".($openCount === 1 ? 'maat' : 'maten').' bevestigen',
+                'cta' => 'Maten bevestigen',
+                'tone' => 'warning',
+            ];
+        }
+
+        if ($this->supplierOrders->isEmpty()) {
+            return [
+                'step' => 2,
+                'tab' => 'werkvoorbereiding',
+                'label' => 'Alle bestelmaten akkoord',
+                'cta' => 'Bestelvoorstel maken',
+                'tone' => 'success',
+            ];
+        }
+
+        if ($this->supplierOrders->contains('status', 'afwijking')) {
+            return [
+                'step' => 3,
+                'tab' => 'bestellingen',
+                'label' => 'Afwijking op orderbevestiging',
+                'cta' => 'Afwijking bekijken',
+                'tone' => 'danger',
+            ];
+        }
+
+        if ($this->supplierOrders->contains('status', 'voorstel')) {
+            return [
+                'step' => 3,
+                'tab' => 'bestellingen',
+                'label' => 'Bestelvoorstel klaar voor vrijgave',
+                'cta' => 'Bestelling vrijgeven',
+                'tone' => 'warning',
+            ];
+        }
+
+        $materialReady = $this->materialStatusSummary()['ready'];
+        $definitiveSchedule = $this->schedules->first(fn (Schedule $s) => in_array($s->status, ['definitief', 'in_uitvoering', 'afgerond'], true));
+        $provisionalSchedule = $this->schedules->firstWhere('status', 'voorlopig');
+
+        if (! $definitiveSchedule && ! $provisionalSchedule) {
+            if ($materialReady) {
+                return [
+                    'step' => 4,
+                    'tab' => 'planning',
+                    'label' => 'Materiaal compleet · klaar voor planning',
+                    'cta' => 'Definitief inplannen',
+                    'tone' => 'success',
+                ];
+            }
+
+            return [
+                'step' => 3,
+                'tab' => 'bestellingen',
+                'label' => 'Besteld · wacht op levering',
+                'cta' => 'Leverstatus / Voorlopig plannen',
+                'tone' => 'info',
+            ];
+        }
+
+        if ($provisionalSchedule) {
+            if ($materialReady) {
+                return [
+                    'step' => 4,
+                    'tab' => 'planning',
+                    'label' => 'Materiaal binnen · planning vrijgeven',
+                    'cta' => 'Maak definitief',
+                    'tone' => 'success',
+                ];
+            }
+
+            return [
+                'step' => 3,
+                'tab' => 'bestellingen',
+                'label' => 'Voorlopig gepland · wacht op glas',
+                'cta' => 'Levering bijwerken',
+                'tone' => 'warning',
+            ];
+        }
+
+        return [
+            'step' => 5,
+            'tab' => 'uitvoering',
+            'label' => $this->status === 'in_uitvoering' ? 'Montage loopt op locatie' : 'Definitief ingepland voor uitvoering',
+            'cta' => 'Uitvoering & uren',
+            'tone' => 'success',
+        ];
+    }
+
     public function statusMeta(): array
     {
         return self::STATUSES[$this->status] ?? ['label' => $this->status, 'step' => 1, 'color' => 'bg-gray-100 text-gray-700 border-gray-200'];

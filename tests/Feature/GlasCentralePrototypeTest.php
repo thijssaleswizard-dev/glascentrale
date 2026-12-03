@@ -2,6 +2,7 @@
 
 namespace Tests\Feature;
 
+use App\Models\AiExtraction;
 use App\Models\PriceList;
 use App\Models\Project;
 use App\Models\RobawsSyncLog;
@@ -28,6 +29,7 @@ class GlasCentralePrototypeTest extends TestCase
     public function test_alle_hoofdschermen_laden_succesvol(): void
     {
         $project = Project::firstOrFail();
+        $order = SupplierOrder::firstOrFail();
 
         $routes = [
             route('dashboard'),
@@ -35,10 +37,14 @@ class GlasCentralePrototypeTest extends TestCase
             route('projects.show', ['project' => $project, 'tab' => 'calculatie']),
             route('projects.show', ['project' => $project, 'tab' => 'werkvoorbereiding']),
             route('projects.show', ['project' => $project, 'tab' => 'bestellingen']),
+            route('projects.show', ['project' => $project, 'tab' => 'planning']),
             route('projects.show', ['project' => $project, 'tab' => 'uitvoering']),
             route('projects.show', ['project' => $project, 'tab' => 'robaws']),
             route('projects.print-offer', $project),
             route('orders.index'),
+            route('orders.show', $order),
+            route('orders.print', $order),
+            route('orders.csv', $order),
             route('planning.index'),
             route('execution.index'),
             route('ai.index'),
@@ -320,5 +326,133 @@ class GlasCentralePrototypeTest extends TestCase
         $this->assertEquals(74.00, (float) $priceList->fresh()->labor_hourly_rate);
         $this->assertEquals(145.00, (float) $priceList->fresh()->rates_json['glass']['hrpp_std']);
         $this->assertEquals($frozenTotal, (float) $version->fresh()->total_incl_vat);
+    }
+
+    public function test_volledige_offerte_keten_loopt_synchroon_met_robaws_en_csv_export(): void
+    {
+        // 1. Inline AI Aanvraag-scanner -> koppelt direct aan eigen aanvraagdossier
+        $this->from(route('projects.index'))->post(route('ai.parse-inquiry'), [
+            'inline' => 1,
+            'source_label' => 'E-mail Familie Dijkstra',
+            'raw_input' => "Van: Familie Dijkstra\nVerlengde Hereweg 88, 9722 AG Groningen\n2 stuks raam 880 x 1420 mm enkel glas vervangen door HR++",
+        ])->assertRedirect();
+
+        $extraction = AiExtraction::where('source_label', 'E-mail Familie Dijkstra')->firstOrFail();
+        $this->assertNotNull($extraction->project_id);
+
+        $this->post(route('ai.confirm-inquiry', $extraction), [
+            'customer_name' => 'Familie Dijkstra',
+            'site_address' => 'Verlengde Hereweg 88',
+            'site_postal_code' => '9722 AG',
+            'site_city' => 'Groningen',
+            'object_type' => 'woning_oud',
+            'wind_zone' => 'II',
+            'building_height_m' => 6.5,
+        ])->assertRedirect();
+
+        $project = Project::whereHas('customer', fn ($q) => $q->where('name', 'Familie Dijkstra'))->firstOrFail();
+
+        // Voeg ook een indicatieve fotomaat toe via JSON fotomaat-assistent
+        $photoJson = $this->postJson(route('ai.estimate-photo'), [
+            'project_id' => $project->id,
+            'reference_object' => 'Deurkozijn',
+            'reference_real_mm' => 930,
+            'reference_pixels' => 620,
+            'pane_width_pixels' => 500,
+            'pane_height_pixels' => 700,
+        ])->assertOk()->json();
+
+        $this->post(route('projects.elements.store', $project), [
+            'facade_location' => 'Zijgevel links',
+            'floor_level' => 'Begane grond',
+            'element_type' => 'kozijn',
+            'existing_situation' => 'enkel_glas',
+            'removal_action' => 'geen',
+            'new_solution' => 'voorzetraam',
+            'glass_type' => 'voorzet_enkel_4',
+            'glazing_bead' => 'alu_kliklijst',
+            'bottom_bead' => 'geen',
+            'cover_strip' => 'geen',
+            'ventilation_grille' => 'geen',
+            'quantity' => 1,
+            'width_mm' => $photoJson['estimated_width_mm'],
+            'height_mm' => $photoJson['estimated_height_mm'],
+            'measurement_status' => 'indicatief_foto',
+        ])->assertRedirect();
+
+        // 2. Opdracht & Werkpakket starten -> synchroniseert automatisch offerte & project naar Robaws
+        $this->post(route('projects.work-package.generate', $project))->assertRedirect();
+        $project->refresh();
+        $this->assertNotNull($project->robaws_offer_id);
+        $this->assertNotNull($project->robaws_project_id);
+
+        // Batch-bevestiging bevestigt calculatiematen maar laat fotomaat bewust geblokkeerd!
+        $this->post(route('projects.elements.confirm-all-measurements', $project))->assertRedirect();
+        $this->assertFalse($project->fresh()->allOrderMeasurementsConfirmed());
+
+        // Bevestig nu fysiek de fotomaat
+        $photoElement = $project->elements()->where('measurement_status', 'indicatief_foto')->firstOrFail();
+        $this->post(route('projects.elements.confirm-measurement', [$project, $photoElement]), [
+            'order_width_mm' => $photoElement->width_mm - 4,
+            'order_height_mm' => $photoElement->height_mm - 4,
+        ])->assertRedirect();
+        $this->assertTrue($project->fresh()->allOrderMeasurementsConfirmed());
+
+        // 3. Bestelvoorstel -> CSV export -> Vrijgave (synchroniseert inkoop naar Robaws) -> Compleet
+        $this->post(route('orders.generate', $project))->assertSessionHasNoErrors();
+        $orders = $project->supplierOrders()->get();
+        $this->assertNotEmpty($orders);
+
+        foreach ($orders as $order) {
+            $this->get(route('orders.csv', $order))->assertOk();
+            $this->post(route('orders.release', $order), [
+                'dispatch_channel' => 'csv_export',
+                'requested_delivery_date' => now()->addDays(5)->toDateString(),
+            ])->assertSessionHasNoErrors();
+            $this->put(route('orders.update-status', $order), [
+                'status' => 'compleet',
+                'confirmed_delivery_date' => now()->addDays(5)->toDateString(),
+            ])->assertSessionHasNoErrors();
+        }
+
+        $this->assertDatabaseHas('robaws_sync_logs', [
+            'project_id' => $project->id,
+            'entity_type' => 'inkoop',
+            'status' => 'gesynchroniseerd',
+        ]);
+
+        // 4 & 5. Definitief inplannen vanuit dossier + Gereedmelding -> Nacalculatie & Robaws uren synchroon!
+        $freeDate = now()->addDays(10);
+        if ($freeDate->isWeekend()) {
+            $freeDate->addDays(2);
+        }
+
+        $this->post(route('planning.store'), [
+            'return_to' => 'project',
+            'project_id' => $project->id,
+            'planned_date' => $freeDate->toDateString(),
+            'start_time' => '07:30',
+            'end_time' => '16:00',
+            'estimated_hours' => 4.0,
+            'crew_user_ids' => [5],
+            'resource_ids' => [1],
+            'status' => 'definitief',
+        ])->assertSessionHasNoErrors();
+
+        $this->post(route('execution.log.store', $project), [
+            'return_to' => 'project',
+            'log_type' => 'gereedmelding',
+            'work_date' => $freeDate->toDateString(),
+            'hours' => 3.5,
+            'description' => 'Vloeiend geplaatst en opgeleverd.',
+            'customer_signature_name' => 'J. Dijkstra',
+        ])->assertRedirect(route('projects.show', ['project' => $project, 'tab' => 'uitvoering']));
+
+        $this->assertSame('gereed', $project->fresh()->status);
+        $this->assertDatabaseHas('robaws_sync_logs', [
+            'project_id' => $project->id,
+            'entity_type' => 'uren',
+            'status' => 'gesynchroniseerd',
+        ]);
     }
 }

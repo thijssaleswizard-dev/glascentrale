@@ -19,13 +19,13 @@ class PlanningController extends Controller
 {
     public function __construct(private readonly PlanningService $planning) {}
 
-    public function index(): View
+    public function index(Request $request): View
     {
         $schedules = Schedule::with(['project.customer', 'project.supplierOrders', 'planner'])
             ->orderBy('planned_date')
             ->get();
 
-        $projects = Project::with(['customer', 'supplierOrders', 'elements', 'versions'])
+        $projects = Project::with(['customer', 'supplierOrders', 'elements', 'versions', 'schedules'])
             ->whereNotIn('status', ['aanvraag', 'gereed'])
             ->latest()
             ->get();
@@ -45,6 +45,7 @@ class PlanningController extends Controller
             'leaves' => $leaves,
             'usersMap' => $usersMap,
             'resourcesMap' => $resourcesMap,
+            'selectedProjectId' => $request->query('project_id'),
         ]);
     }
 
@@ -132,6 +133,11 @@ class PlanningController extends Controller
             "Project {$project->calculation_number} ingepland op {$schedule->planned_date->format('d-m-Y')} (status: {$schedule->statusMeta()['label']}).",
             $project->id
         );
+
+        if ($request->input('return_to') === 'project') {
+            return redirect()->route('projects.show', ['project' => $project, 'tab' => 'planning'])
+                ->with('status', "Planning voor {$project->calculation_number} op {$schedule->planned_date->format('d-m-Y')} ({$schedule->statusMeta()['label']}) vastgelegd.");
+        }
 
         return redirect()->route('planning.index')
             ->with('status', "Planning voor {$project->calculation_number} op {$schedule->planned_date->format('d-m-Y')} opgeslagen.");

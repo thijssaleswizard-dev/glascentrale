@@ -2,29 +2,57 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\AuditLog;
 use App\Models\Project;
 use App\Models\SupplierOrder;
 use App\Services\AuditService;
 use App\Services\CalculationRuleEngine;
+use App\Services\RobawsSyncService;
 use App\Support\RoleContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class OrderController extends Controller
 {
+    public function __construct(private readonly RobawsSyncService $robaws) {}
+
     public function index(): View
     {
-        $orders = SupplierOrder::with('project.customer')->latest()->get();
-        $projectsNeedingPrep = Project::with(['customer', 'elements', 'supplierOrders'])
-            ->whereIn('status', ['opdracht', 'werkvoorbereiding', 'besteld'])
-            ->latest()
-            ->get();
+        $orders = SupplierOrder::with(['project.customer', 'aiExtractions'])->latest()->get();
 
         return view('orders.index', [
             'orders' => $orders,
-            'projectsNeedingPrep' => $projectsNeedingPrep,
+            'projectsNeedingPrep' => collect(),
+        ]);
+    }
+
+    public function show(SupplierOrder $order): View
+    {
+        $order->load([
+            'project.customer',
+            'project.supplierOrders',
+            'project.schedules',
+            'project.robawsSyncLogs',
+            'aiExtractions.reviewer',
+        ]);
+
+        $auditLogs = AuditLog::where(function ($q) use ($order): void {
+            $q->where(fn ($sub) => $sub->where('entity_type', 'SupplierOrder')->where('entity_id', $order->id))
+                ->orWhere(fn ($sub) => $sub->where('entity_type', 'AiExtraction')->whereIn('entity_id', $order->aiExtractions->pluck('id')));
+        })->latest()->get();
+
+        $robawsInkoopLog = $order->project->robawsSyncLogs
+            ->where('entity_type', 'inkoop')
+            ->first();
+
+        return view('orders.show', [
+            'order' => $order,
+            'siblingOrders' => $order->project->supplierOrders->where('id', '!=', $order->id)->values(),
+            'auditLogs' => $auditLogs,
+            'robawsInkoopLog' => $robawsInkoopLog,
         ]);
     }
 
@@ -62,6 +90,7 @@ class OrderController extends Controller
             // Idempotency check: herhaalde verwerking mag GEEN dubbele bestelling opleveren!
             if (SupplierOrder::where('idempotency_key', $idempotencyKey)->exists()) {
                 $skippedDuplicate++;
+
                 continue;
             }
 
@@ -86,7 +115,7 @@ class OrderController extends Controller
                 'supplier_name' => $supplier,
                 'delivery_address' => "Glas Centrale Noord Magazijn, Oosteind 14, Norg (Ref: {$project->calculation_number} — {$project->site_address})",
                 'requested_delivery_date' => $request->input('requested_delivery_date', now()->addDays(7)->toDateString()),
-                'dispatch_channel' => str_contains($supplier, 'Saint-Gobain') ? 'leverancier_api' : 'email_pdf',
+                'dispatch_channel' => 'email_pdf',
                 'status' => 'voorstel',
                 'total_excl_vat' => round((float) $elements->sum('material_cost') * 0.72, 2), // Inkoopwaarde schatting
                 'items_json' => $items,
@@ -120,7 +149,7 @@ class OrderController extends Controller
         }
 
         $validated = $request->validate([
-            'dispatch_channel' => ['required', 'in:leverancier_api,email_pdf'],
+            'dispatch_channel' => ['required', 'in:email_pdf,csv_export,leverancier_api'],
             'requested_delivery_date' => ['required', 'date'],
         ]);
 
@@ -136,17 +165,23 @@ class OrderController extends Controller
             $order->project->update(['status' => 'besteld']);
         }
 
-        $channelLabel = $validated['dispatch_channel'] === 'leverancier_api' ? 'Leveranciers-API (EDI)' : 'Vast PDF/E-mailformaat';
+        $this->robaws->syncProjectEntity($order->project->fresh(), 'inkoop', false, 'order-'.$order->id);
+
+        $channelLabel = match ($validated['dispatch_channel']) {
+            'csv_export' => 'CSV-bestelbestand',
+            'leverancier_api' => 'Digitaal bestelformaat',
+            default => 'Vast PDF / E-mailformaat',
+        };
 
         AuditService::record(
             'bestelling_vrijgegeven',
             'SupplierOrder',
             $order->id,
-            "Bestelling {$order->order_number} ({$order->supplier_name}) gecontroleerd, vrijgegeven en verzonden via {$channelLabel}.",
+            "Bestelling {$order->order_number} ({$order->supplier_name}) vrijgegeven als concept voor verzending ({$channelLabel}) en gesynchroniseerd met Robaws.",
             $order->project_id
         );
 
-        return back()->with('status', "Bestelling {$order->order_number} vrijgegeven en verzonden via {$channelLabel}.");
+        return back()->with('status', "Bestelling {$order->order_number} vrijgegeven ({$channelLabel}) en gekoppeld aan Robaws inkoop.");
     }
 
     public function updateStatus(Request $request, SupplierOrder $order): RedirectResponse
@@ -154,12 +189,22 @@ class OrderController extends Controller
         $validated = $request->validate([
             'status' => ['required', 'in:'.implode(',', array_keys(SupplierOrder::STATUSES))],
             'confirmed_delivery_date' => ['nullable', 'date'],
-            'confirmation_notes' => ['nullable', 'string'],
-            'discrepancy_notes' => ['nullable', 'string'],
+            'delivery_address' => ['nullable', 'string', 'max:255'],
+            'confirmation_notes' => ['nullable', 'string', 'max:1000'],
+            'discrepancy_notes' => ['nullable', 'string', 'max:1000'],
         ]);
 
         $oldStatus = $order->status;
-        $order->update($validated);
+        $order->update([
+            'status' => $validated['status'],
+            'confirmed_delivery_date' => $validated['confirmed_delivery_date'] ?? $order->confirmed_delivery_date,
+            'delivery_address' => $validated['delivery_address'] ?? $order->delivery_address,
+            'confirmation_notes' => array_key_exists('confirmation_notes', $validated) ? $validated['confirmation_notes'] : $order->confirmation_notes,
+            'discrepancy_notes' => array_key_exists('discrepancy_notes', $validated) ? $validated['discrepancy_notes'] : $order->discrepancy_notes,
+        ]);
+
+        $project = $order->project()->with('supplierOrders')->first();
+        $materialReady = $project?->materialStatusSummary()['ready'] ?? false;
 
         AuditService::record(
             'leverstatus_bijgewerkt',
@@ -169,7 +214,9 @@ class OrderController extends Controller
             $order->project_id
         );
 
-        return back()->with('status', "Leverstatus van {$order->order_number} bijgewerkt naar \"{$order->statusMeta()['label']}\".");
+        $suffix = $materialReady ? ' Alle materialen voor dit dossier zijn nu compleet — definitief inplannen is vrijgegeven.' : '';
+
+        return back()->with('status', "Leverstatus van {$order->order_number} bijgewerkt naar \"{$order->statusMeta()['label']}\".{$suffix}");
     }
 
     public function printOrder(SupplierOrder $order): View
@@ -177,5 +224,33 @@ class OrderController extends Controller
         $order->load('project.customer');
 
         return view('orders.print', ['order' => $order]);
+    }
+
+    public function exportCsv(SupplierOrder $order): StreamedResponse
+    {
+        $order->load('project.customer');
+        $filename = strtolower($order->order_number).'-'.Str::slug($order->supplier_name).'.csv';
+
+        return response()->streamDownload(function () use ($order): void {
+            $out = fopen('php://output', 'w');
+            fwrite($out, "\xEF\xBB\xBF");
+            fputcsv($out, ['Bestelnummer', 'Dossier', 'Leverancier', 'Gewenste leverdatum', 'Element', 'Aantal', 'Bestelbreedte (mm)', 'Bestelhoogte (mm)', 'Glassoort', 'Rooster', 'Factuur m2'], ';');
+            foreach ($order->items_json as $item) {
+                fputcsv($out, [
+                    $order->order_number,
+                    $order->project->calculation_number,
+                    $order->supplier_name,
+                    $order->requested_delivery_date->format('Y-m-d'),
+                    $item['element_code'],
+                    $item['quantity'],
+                    $item['order_width_mm'],
+                    $item['order_height_mm'],
+                    $item['glass_label'],
+                    $item['ventilation_grille'] ?? 'Geen',
+                    number_format((float) ($item['billing_area_m2'] ?? 0), 3, ',', ''),
+                ], ';');
+            }
+            fclose($out);
+        }, $filename, ['Content-Type' => 'text/csv; charset=UTF-8']);
     }
 }

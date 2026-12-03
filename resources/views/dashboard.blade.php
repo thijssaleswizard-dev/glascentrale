@@ -18,13 +18,13 @@
         ['label' => 'Calculatie', 'count' => $pipelineCounts['aanvraag_calculatie'], 'href' => route('projects.index', ['status' => 'calculatie'])],
         ['label' => 'Werkvoorb.', 'count' => $pipelineCounts['werkvoorbereiding'], 'href' => route('orders.index')],
         ['label' => 'Besteld', 'count' => $pipelineCounts['besteld'], 'href' => route('orders.index')],
-        ['label' => 'Uitvoering', 'count' => $pipelineCounts['planning_uitvoering'], 'href' => route('planning.index')],
+        ['label' => 'Planning & Uitv.', 'count' => $pipelineCounts['planning_uitvoering'], 'href' => route('planning.index')],
         ['label' => 'Gereed', 'count' => $pipelineCounts['gereed'], 'href' => route('projects.index', ['status' => 'gereed'])],
     ];
 @endphp
 
-<div class="space-y-7" x-data="{ tab: 'actief' }">
-    {{-- Rustige, lichte Overzichts- & Proceskaart --}}
+<div class="space-y-7" x-data="{ tab: 'actief', dq: '', showAiScan: false }">
+    {{-- Rustige Overzichts- & Procesketenkaart --}}
     <div class="fi-section p-6 lg:p-7">
         <div class="flex flex-wrap items-end justify-between gap-4">
             <div>
@@ -36,17 +36,17 @@
                 </div>
             </div>
 
-            <div class="flex items-center gap-2.5">
-                <a href="{{ route('planning.index') }}" class="fi-btn-secondary text-xs">
-                    Planbord
-                </a>
+            <div class="flex flex-wrap items-center gap-2.5">
+                <button type="button" @click="showAiScan = !showAiScan" class="fi-btn-secondary text-xs">
+                    <span x-text="showAiScan ? 'Sluit scanner' : 'Aanvraag scannen (AI)'"></span>
+                </button>
                 <a href="{{ route('projects.index') }}" class="fi-btn-primary text-xs">
                     + Nieuwe calculatie
                 </a>
             </div>
         </div>
 
-        {{-- 5-Staps Procesbalk in rustige lichtgrijze tegels --}}
+        {{-- 5-Staps Ketenbalk --}}
         <div class="mt-6 pt-5 border-t border-[#e3e6ea] grid grid-cols-2 sm:grid-cols-5 gap-2.5">
             @foreach($stages as $idx => $st)
                 <a href="{{ $st['href'] }}"
@@ -60,9 +60,23 @@
         </div>
     </div>
 
+    {{-- Uitklapbaar E-mail Inlezen Formulier (alleen zichtbaar na klik) --}}
+    @include('projects.partials.ai-inquiry-panel')
+
+    @if(isset($failedSyncLogs) && $failedSyncLogs->isNotEmpty())
+        <div class="fi-section px-5 py-3.5 bg-[#fcf4e3] border-amber-200 flex flex-wrap items-center justify-between gap-3 text-xs">
+            <span class="text-[#7c4d12]">
+                <strong>Robaws achtergrond-sync:</strong> {{ $failedSyncLogs->count() }} wachtrij-item(s) wacht op herverwerking (geen dubbele records).
+            </span>
+            <form action="{{ route('robaws.retry', $failedSyncLogs->first()) }}" method="POST" data-sync>
+                @csrf
+                <button type="submit" class="fi-btn-dark text-xs !min-h-[32px] !py-1 !px-3">Direct herverwerken</button>
+            </form>
+        </div>
+    @endif
+
     {{-- 3 Rustige KPI Kaarten --}}
     <div class="grid grid-cols-1 md:grid-cols-3 gap-5">
-        {{-- Card 1: Lopende dossiers met subtiele ijsblauwe golf --}}
         <a href="{{ route('projects.index') }}" class="fi-section fi-section-interactive overflow-hidden flex flex-col justify-between">
             <div class="p-5 pb-2 flex items-start justify-between">
                 <div>
@@ -83,7 +97,6 @@
             </svg>
         </a>
 
-        {{-- Card 2: Bestelmaten met rustige voortgangsring --}}
         <a href="{{ route('orders.index') }}" class="fi-section fi-section-interactive p-5 flex items-center justify-between gap-4">
             <div>
                 <div class="text-xs font-medium text-gcn-muted">Bestelmaten controle</div>
@@ -103,99 +116,148 @@
             </div>
         </a>
 
-        {{-- Card 3: Vandaag op locatie --}}
         <a href="{{ route('planning.index') }}" class="fi-section fi-section-interactive p-5 flex flex-col justify-between">
             <div class="flex items-start justify-between">
                 <div>
                     <div class="text-xs font-medium text-gcn-muted">Vandaag ingepland</div>
                     <div class="font-display text-3xl font-bold text-gcn-ink mt-1 tabular-nums">{{ $todaySchedules->count() }} {{ $todaySchedules->count() === 1 ? 'ploeg' : 'ploegen' }}</div>
                 </div>
-                <span class="fi-badge fi-badge-success">Actief</span>
+                <span class="fi-badge fi-badge-success">Synchroon</span>
             </div>
             <div class="mt-3 flex items-center justify-between text-xs text-gcn-muted pt-2.5 border-t border-[#eef0f3]">
-                <span>Gem. calculatie: {{ $avgCalcMinutes }} min</span>
+                <span>Gem. calculatie: {{ $avgCalcMinutes }} min ({{ $timeSavedPct }}% sneller)</span>
                 <span class="text-gcn-ink font-medium">Planbord →</span>
             </div>
         </a>
     </div>
 
-    {{-- Main 2-Column Grid: Projecten + Vandaag --}}
-    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-        <div class="lg:col-span-2 fi-section overflow-hidden">
-            <div class="px-6 py-4 border-b border-[#e3e6ea] flex flex-wrap items-center justify-between gap-3">
+    {{-- Main 2-Column Grid: Filament Dossiertabel + Vandaag Tabel --}}
+    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">
+        <div class="lg:col-span-2 fi-ta">
+            <div class="fi-ta-header">
                 <div class="flex items-center gap-3">
-                    <h3 class="font-display text-base font-semibold text-gcn-ink">Projecten</h3>
+                    <h3 class="font-display text-base font-semibold text-gcn-ink">Dossiers</h3>
                     <div class="fi-tabs">
-                        <button type="button" @click="tab = 'actief'" :class="tab === 'actief' ? 'fi-tabs-item-active' : ''" class="fi-tabs-item !py-1 !px-2.5 !text-xs">Actief</button>
+                        <button type="button" @click="tab = 'actief'" :class="tab === 'actief' ? 'fi-tabs-item-active' : ''" class="fi-tabs-item !py-1 !px-2.5 !text-xs">Actief ({{ $activeProjects->count() }})</button>
                         <button type="button" @click="tab = 'alle'" :class="tab === 'alle' ? 'fi-tabs-item-active' : ''" class="fi-tabs-item !py-1 !px-2.5 !text-xs">Alle ({{ $projects->count() }})</button>
                     </div>
                 </div>
-                <a href="{{ route('projects.index') }}" class="text-xs font-medium text-gcn-muted hover:text-gcn-ink">Alle projecten →</a>
+
+                <div class="fi-ta-search-wrap">
+                    <svg class="fi-ta-search-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
+                    <input type="search" x-model="dq" placeholder="Filter dossiers..." class="fi-ta-search-input w-44 sm:w-52">
+                </div>
             </div>
 
-            <div class="divide-y divide-[#eef0f3]">
-                @foreach($projects as $project)
-                    @php
-                        $v = $project->versions->first();
-                        $pillClass = match($project->status) {
-                            'gereed', 'in_uitvoering', 'opdracht' => 'fi-badge-success',
-                            'werkvoorbereiding' => 'fi-badge-warning',
-                            default => 'fi-badge-info',
-                        };
-                        $initials = collect(explode(' ', $project->customer->name))->filter()->take(2)->map(fn($w) => strtoupper(mb_substr($w, 0, 1)))->implode('');
-                    @endphp
-                    <a href="{{ route('projects.show', $project) }}"
-                       x-show="tab === 'alle' || '{{ $project->status }}' !== 'gereed'"
-                       class="px-6 py-3.5 flex items-center justify-between gap-4 hover:bg-[#fafbfc] transition group">
-                        <div class="flex items-center gap-3.5 min-w-0">
-                            <div class="w-9 h-9 rounded-xl bg-[#f1f5f8] text-[#465a69] font-display text-xs font-semibold flex items-center justify-center shrink-0">
-                                {{ $initials }}
-                            </div>
-                            <div class="min-w-0">
-                                <div class="font-medium text-gcn-ink group-hover:text-[#2b9610] truncate transition">{{ $project->customer->name }}</div>
-                                <div class="text-xs text-gcn-muted truncate">{{ $project->calculation_number }} · {{ $project->site_city }} · {{ $project->elements->sum('quantity') }} ruiten</div>
-                            </div>
-                        </div>
+            <div class="overflow-x-auto">
+                <table class="fi-ta-table">
+                    <thead class="fi-ta-thead">
+                        <tr>
+                            <th class="fi-ta-th">Nummer</th>
+                            <th class="fi-ta-th">Klant &amp; Plaats</th>
+                            <th class="fi-ta-th">Ruiten</th>
+                            <th class="fi-ta-th">Status</th>
+                            <th class="fi-ta-th text-right">Offerte incl.</th>
+                            <th class="fi-ta-th text-right">Actie</th>
+                        </tr>
+                    </thead>
+                    <tbody class="fi-ta-tbody">
+                        @foreach($projects as $project)
+                            @php
+                                $v = $project->versions->first();
+                                $hasPendingAi = $project->relationLoaded('aiExtractions') && $project->aiExtractions->where('status', 'te_beoordelen')->isNotEmpty();
+                                $pillClass = match($project->status) {
+                                    'gereed', 'in_uitvoering', 'opdracht' => 'fi-badge-success',
+                                    'werkvoorbereiding', 'aanvraag' => 'fi-badge-warning',
+                                    default => 'fi-badge-info',
+                                };
+                                $searchKey = strtolower($project->calculation_number.' '.$project->customer->name.' '.$project->site_city);
+                            @endphp
+                            <tr x-show="(tab === 'alle' || '{{ $project->status }}' !== 'gereed') && (!dq || '{{ addslashes($searchKey) }}'.includes(dq.toLowerCase()))"
+                                class="fi-ta-tr">
+                                <td class="fi-ta-td">
+                                    <a href="{{ route('projects.show', $project) }}" class="fi-ta-code hover:border-[#89a8ba]">
+                                        {{ $project->calculation_number }}
+                                    </a>
+                                </td>
+                                <td class="fi-ta-td">
+                                    <a href="{{ route('projects.show', $project) }}" class="font-semibold text-gcn-ink hover:text-[#2b9610] transition">
+                                        {{ $project->customer->name }}
+                                    </a>
+                                    <div class="text-xs text-gcn-muted">{{ $project->site_city }}</div>
+                                </td>
+                                <td class="fi-ta-td text-xs tabular-nums whitespace-nowrap">
+                                    {{ $project->elements->sum('quantity') }} st.
+                                </td>
+                                <td class="fi-ta-td whitespace-nowrap">
+                                    <span class="fi-badge {{ $pillClass }}">{{ $project->statusMeta()['label'] }}</span>
+                                    @if($hasPendingAi)
+                                        <span class="fi-badge fi-badge-info ml-1">AI</span>
+                                    @endif
+                                </td>
+                                <td class="fi-ta-td text-right font-display font-semibold text-gcn-ink tabular-nums whitespace-nowrap">
+                                    {{ $v ? '€ '.number_format((float) $v->total_incl_vat, 0, ',', '.') : '—' }}
+                                </td>
+                                <td class="fi-ta-td text-right whitespace-nowrap">
+                                    <a href="{{ route('projects.show', $project) }}" class="fi-ta-action">Openen →</a>
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
+            </div>
 
-                        <div class="flex items-center gap-4 shrink-0">
-                            <span class="fi-badge {{ $pillClass }}">{{ $project->statusMeta()['label'] }}</span>
-                            <span class="font-display font-semibold text-sm text-gcn-ink tabular-nums w-20 text-right">
-                                {{ $v ? '€ '.number_format((float) $v->total_incl_vat, 0, ',', '.') : '—' }}
-                            </span>
-                        </div>
-                    </a>
-                @endforeach
+            <div class="fi-ta-footer">
+                <span>Klik op een dossier voor de volledige procesketen</span>
+                <a href="{{ route('projects.index') }}" class="fi-ta-action-muted">Volledige tabel →</a>
             </div>
         </div>
 
-        {{-- Right Column: Vandaag op locatie --}}
-        <div class="fi-section p-6 flex flex-col justify-between space-y-5">
-            <div class="space-y-4">
-                <div class="flex items-center justify-between">
+        {{-- Right Column: Vandaag op locatie als compacte Filament Tabel --}}
+        <div class="fi-ta">
+            <div class="fi-ta-header">
+                <div class="flex items-center gap-2">
                     <h3 class="font-display text-base font-semibold text-gcn-ink">Vandaag op locatie</h3>
                     <span class="w-2 h-2 rounded-full bg-[#3ec916]"></span>
                 </div>
-
-                <div class="space-y-3">
-                    @forelse($todaySchedules as $sched)
-                        <a href="{{ route('execution.index', ['project_id' => $sched->project_id]) }}"
-                           class="block p-4 rounded-xl bg-[#f6f7f9] hover:bg-[#f1f5f8] border border-[#e3e6ea] transition">
-                            <div class="flex items-center justify-between text-xs text-gcn-muted">
-                                <span class="font-display font-semibold text-gcn-ink tabular-nums">{{ $sched->start_time }} – {{ $sched->end_time }}</span>
-                                <span>{{ $sched->project->site_city }}</span>
-                            </div>
-                            <div class="font-medium text-sm text-gcn-ink mt-1">{{ $sched->project->customer->name }}</div>
-                            <div class="text-xs text-gcn-muted mt-0.5">{{ $sched->project->site_address }}</div>
-                        </a>
-                    @empty
-                        <div class="py-8 text-center text-xs text-gcn-muted">Geen ritten vandaag.</div>
-                    @endforelse
-                </div>
             </div>
 
-            <a href="{{ route('execution.index') }}" class="fi-btn-secondary w-full text-xs">
-                Buitendienst openen →
-            </a>
+            @if($todaySchedules->isEmpty())
+                <div class="p-8 text-center text-xs text-gcn-muted">Geen ritten vandaag.</div>
+            @else
+                <div class="overflow-x-auto">
+                    <table class="fi-ta-table">
+                        <thead class="fi-ta-thead">
+                            <tr>
+                                <th class="fi-ta-th">Tijd</th>
+                                <th class="fi-ta-th">Klant &amp; Plaats</th>
+                                <th class="fi-ta-th text-right">App</th>
+                            </tr>
+                        </thead>
+                        <tbody class="fi-ta-tbody">
+                            @foreach($todaySchedules as $sched)
+                                <tr class="fi-ta-tr">
+                                    <td class="fi-ta-td text-xs font-display font-semibold tabular-nums whitespace-nowrap">
+                                        {{ $sched->start_time }}
+                                    </td>
+                                    <td class="fi-ta-td">
+                                        <div class="font-medium text-gcn-ink text-xs">{{ $sched->project->customer->name }}</div>
+                                        <div class="text-[11px] text-gcn-muted">{{ $sched->project->site_city }}</div>
+                                    </td>
+                                    <td class="fi-ta-td text-right">
+                                        <a href="{{ route('execution.index', ['project_id' => $sched->project_id]) }}" class="fi-ta-action">Open →</a>
+                                    </td>
+                                </tr>
+                            @endforeach
+                        </tbody>
+                    </table>
+                </div>
+            @endif
+
+            <div class="fi-ta-footer">
+                <span>Buitendienst weergave</span>
+                <a href="{{ route('execution.index') }}" class="fi-ta-action-muted">Alle werkpakketten →</a>
+            </div>
         </div>
     </div>
 </div>

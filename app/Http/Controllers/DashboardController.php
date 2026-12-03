@@ -18,7 +18,7 @@ class DashboardController extends Controller
 {
     public function index(): View
     {
-        $projects = Project::with(['customer', 'elements', 'versions', 'supplierOrders', 'schedules'])
+        $projects = Project::with(['customer', 'elements', 'versions', 'supplierOrders', 'schedules', 'aiExtractions'])
             ->latest()
             ->get();
 
@@ -48,6 +48,9 @@ class DashboardController extends Controller
 
         $recentAudits = AuditLog::with('project')->latest()->limit(8)->get();
 
+        $pendingInquiries = AiExtraction::where('type', 'aanvraag_uitlezen')->where('status', 'te_beoordelen')->latest()->get();
+        $failedSyncLogs = RobawsSyncLog::with('project')->where('status', 'fout')->latest()->get();
+
         return view('dashboard', [
             'projects' => $projects,
             'pipelineCounts' => $pipelineCounts,
@@ -60,6 +63,8 @@ class DashboardController extends Controller
             'baselineMinutes' => $baselineMinutes,
             'timeSavedPct' => $timeSavedPct,
             'recentAudits' => $recentAudits,
+            'pendingInquiries' => $pendingInquiries,
+            'failedSyncLogs' => $failedSyncLogs,
         ]);
     }
 

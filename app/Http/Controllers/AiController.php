@@ -11,6 +11,7 @@ use App\Services\AiAssistantService;
 use App\Services\AuditService;
 use App\Services\CalculationRuleEngine;
 use App\Support\RoleContext;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\View\View;
@@ -34,14 +35,71 @@ class AiController extends Controller
     public function parseInquiry(Request $request): RedirectResponse
     {
         $validated = $request->validate([
+            'project_id' => ['nullable', 'exists:projects,id'],
             'source_label' => ['required', 'string', 'max:120'],
             'raw_input' => ['required', 'string', 'min:15'],
         ]);
 
         $extraction = $this->ai->parseInquiry($validated['raw_input'], $validated['source_label']);
 
+        if ($request->boolean('inline')) {
+            $project = ! empty($validated['project_id'])
+                ? Project::findOrFail($validated['project_id'])
+                : $this->createDraftProjectFromExtraction($extraction);
+
+            $extraction->update(['project_id' => $project->id]);
+
+            return redirect()->route('projects.show', ['project' => $project, 'tab' => 'calculatie'])
+                ->with('status', "Aanvraag uitgelezen en gekoppeld aan dossier {$project->calculation_number}. Controleer en bevestig het AI-voorstel hieronder.");
+        }
+
         return redirect()->route('ai.index')
             ->with('status', "AI heeft aanvraag \"{$extraction->source_label}\" uitgelezen. Controleer de voorstellen, bronnen en ontbrekende velden voordat u ze bevestigt.");
+    }
+
+    private function createDraftProjectFromExtraction(AiExtraction $extraction): Project
+    {
+        $ext = $extraction->extracted_json;
+        $customerName = trim((string) ($ext['customer_name']['value'] ?? 'Nieuwe aanvrager'));
+        $address = trim((string) ($ext['site_address']['value'] ?? '')) ?: 'Adres nog te bevestigen';
+        $postalCode = trim((string) ($ext['site_postal_code']['value'] ?? '9711 AB'));
+        $city = trim((string) ($ext['site_city']['value'] ?? 'Groningen'));
+        $objectType = $ext['object_type']['value'] ?? 'woning_oud';
+
+        $customer = Customer::firstOrCreate(
+            ['name' => $customerName],
+            [
+                'address' => $address,
+                'postal_code' => $postalCode,
+                'city' => $city,
+                'distance_km' => 18,
+                'customer_type' => $objectType === 'utiliteit' ? 'zakelijk' : 'particulier',
+            ]
+        );
+
+        $priceList = PriceList::current();
+        $nextSeq = (Project::max('id') ?? 0) + 143;
+        $calcNumber = sprintf('GCN-%s-%04d', now()->format('Y'), $nextSeq);
+
+        return Project::create([
+            'calculation_number' => $calcNumber,
+            'customer_id' => $customer->id,
+            'title' => "Aanvraag {$customerName} — {$city}",
+            'site_address' => $address,
+            'site_postal_code' => $postalCode,
+            'site_city' => $city,
+            'distance_km' => $customer->distance_km,
+            'calculation_date' => now()->toDateString(),
+            'status' => 'aanvraag',
+            'object_type' => $objectType,
+            'wind_zone' => $ext['wind_zone']['value'] ?? 'II',
+            'building_height_m' => (float) ($ext['building_height_m']['value'] ?? 6.5),
+            'price_list_id' => $priceList->id,
+            'margin_pct' => $priceList->default_margin_pct,
+            'calculation_duration_minutes' => 8,
+            'notes' => "Binnengekomen via {$extraction->source_label} — AI-voorstel wacht op bevestiging.",
+            'created_by' => RoleContext::currentUser()->id,
+        ]);
     }
 
     /**
@@ -82,29 +140,49 @@ class AiController extends Controller
         );
 
         $priceList = PriceList::current();
-        $nextSeq = (Project::max('id') ?? 0) + 143;
-        $calcNumber = sprintf('GCN-%s-%04d', now()->format('Y'), $nextSeq);
         $user = RoleContext::currentUser();
 
-        $project = Project::create([
-            'calculation_number' => $calcNumber,
-            'customer_id' => $customer->id,
-            'title' => "Aanvraag {$validated['customer_name']} — {$validated['site_address']}",
-            'site_address' => $validated['site_address'],
-            'site_postal_code' => $validated['site_postal_code'],
-            'site_city' => $validated['site_city'],
-            'distance_km' => $customer->distance_km,
-            'calculation_date' => now()->toDateString(),
-            'status' => 'calculatie',
-            'object_type' => $validated['object_type'],
-            'wind_zone' => $validated['wind_zone'],
-            'building_height_m' => $validated['building_height_m'],
-            'price_list_id' => $priceList->id,
-            'margin_pct' => $priceList->default_margin_pct,
-            'calculation_duration_minutes' => 8,
-            'notes' => "Aangemaakt vanuit AI-uitlezing ({$extraction->source_label}), gecontroleerd door {$user->name}.",
-            'created_by' => $user->id,
-        ]);
+        if ($extraction->project_id && ($existingProject = Project::find($extraction->project_id))) {
+            $existingProject->update([
+                'customer_id' => $customer->id,
+                'title' => "Aanvraag {$validated['customer_name']} — {$validated['site_address']}",
+                'site_address' => $validated['site_address'],
+                'site_postal_code' => $validated['site_postal_code'],
+                'site_city' => $validated['site_city'],
+                'distance_km' => $customer->distance_km,
+                'status' => $existingProject->status === 'aanvraag' ? 'calculatie' : $existingProject->status,
+                'object_type' => $validated['object_type'],
+                'wind_zone' => $validated['wind_zone'],
+                'building_height_m' => $validated['building_height_m'],
+                'notes' => "AI-uitlezing ({$extraction->source_label}) gecontroleerd en bevestigd door {$user->name}.",
+            ]);
+            $project = $existingProject;
+        } else {
+            $nextSeq = (Project::max('id') ?? 0) + 143;
+            $calcNumber = sprintf('GCN-%s-%04d', now()->format('Y'), $nextSeq);
+
+            $project = Project::create([
+                'calculation_number' => $calcNumber,
+                'customer_id' => $customer->id,
+                'title' => "Aanvraag {$validated['customer_name']} — {$validated['site_address']}",
+                'site_address' => $validated['site_address'],
+                'site_postal_code' => $validated['site_postal_code'],
+                'site_city' => $validated['site_city'],
+                'distance_km' => $customer->distance_km,
+                'calculation_date' => now()->toDateString(),
+                'status' => 'calculatie',
+                'object_type' => $validated['object_type'],
+                'wind_zone' => $validated['wind_zone'],
+                'building_height_m' => $validated['building_height_m'],
+                'price_list_id' => $priceList->id,
+                'margin_pct' => $priceList->default_margin_pct,
+                'calculation_duration_minutes' => 8,
+                'notes' => "Aangemaakt vanuit AI-uitlezing ({$extraction->source_label}), gecontroleerd door {$user->name}.",
+                'created_by' => $user->id,
+            ]);
+        }
+
+        $nextElIndex = $project->elements()->count() + 1;
 
         // Maak voorgestelde elementen aan met naleving van deterministische keuzeregels!
         foreach (($proposed['elements'] ?? []) as $elData) {
@@ -132,8 +210,10 @@ class AiController extends Controller
                 $glassType = $compliance['recommended_glass'];
             }
 
+            $code = sprintf('E-%02d', $nextElIndex++);
+
             $project->elements()->create([
-                'element_code' => $elData['element_code'],
+                'element_code' => $code,
                 'facade_location' => $elData['facade_location'] ?? 'Voorgevel',
                 'floor_level' => $elData['floor_level'] ?? 'Begane grond',
                 'element_type' => $elType,
@@ -193,11 +273,15 @@ class AiController extends Controller
         $extraction = $this->ai->compareOrderConfirmation($order, $validated['raw_input'], $validated['source_label']);
 
         $discrepancyCount = count($extraction->discrepancies_json ?? []);
+        $msg = $discrepancyCount > 0
+            ? "AI-vergelijking afgerond: {$discrepancyCount} afwijking(en) gedetecteerd t.o.v. {$order->order_number}! Beoordeel het voorstel hieronder."
+            : "AI-vergelijking afgerond: alle regels en maten komen overeen met {$order->order_number}. Bevestig om de leverstatus bij te werken.";
 
-        return redirect()->route('ai.index')
-            ->with('status', $discrepancyCount > 0
-                ? "AI-vergelijking afgerond: {$discrepancyCount} afwijking(en) gedetecteerd t.o.v. {$order->order_number}! Beoordeel deze hieronder."
-                : "AI-vergelijking afgerond: alle regels en maten komen 100% overeen met {$order->order_number}. Bevestig om de orderstatus bij te werken.");
+        if ($request->boolean('inline')) {
+            return back()->with('status', $msg);
+        }
+
+        return redirect()->route('ai.index')->with('status', $msg);
     }
 
     public function decideConfirmation(Request $request, AiExtraction $extraction): RedirectResponse
@@ -243,7 +327,7 @@ class AiController extends Controller
         return back()->with('status', "Beoordeling opgeslagen en leverstatus van {$order?->order_number} bijgewerkt.");
     }
 
-    public function estimatePhoto(Request $request): RedirectResponse
+    public function estimatePhoto(Request $request): RedirectResponse|JsonResponse
     {
         $validated = $request->validate([
             'project_id' => ['nullable', 'exists:projects,id'],
@@ -262,6 +346,14 @@ class AiController extends Controller
             (float) $validated['pane_height_pixels'],
             $validated['project_id'] ? (int) $validated['project_id'] : null
         );
+
+        if ($request->wantsJson()) {
+            return response()->json([
+                'extraction_id' => $extraction->id,
+                'source_label' => $extraction->source_label,
+                ...$extraction->extracted_json,
+            ]);
+        }
 
         return redirect()->route('ai.index')
             ->with('status', "Indicatieve fotomaat berekend: {$extraction->extracted_json['estimated_width_mm']} × {$extraction->extracted_json['estimated_height_mm']} mm (±{$extraction->extracted_json['uncertainty_mm']} mm). Gemarkeerd als indicatief — nooit automatisch definitieve bestelmaat.");

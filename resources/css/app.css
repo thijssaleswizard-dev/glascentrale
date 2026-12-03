@@ -284,6 +284,195 @@
     font-variant-numeric: tabular-nums;
 }
 
+/* ==================== FILAMENT DATA TABLES (.fi-ta-*) ==================== */
+.fi-ta {
+    background-color: #FFFFFF;
+    border-radius: 14px;
+    border: 1px solid #e3e6ea;
+    box-shadow: 0 1px 2px rgba(35, 38, 43, 0.03);
+    overflow: hidden;
+}
+
+.fi-ta-header {
+    padding: 0.875rem 1.25rem;
+    border-bottom: 1px solid #e3e6ea;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    background-color: #FFFFFF;
+}
+
+.fi-ta-selection-bar {
+    padding: 0.55rem 1.25rem;
+    background-color: #f2f9f0;
+    border-bottom: 1px solid #d3ecd0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    font-weight: 600;
+    color: #1f6f0b;
+}
+
+.fi-ta-search-wrap {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+}
+
+.fi-ta-search-icon {
+    position: absolute;
+    left: 0.7rem;
+    width: 0.95rem;
+    height: 0.95rem;
+    color: #8b909a;
+    pointer-events: none;
+}
+
+.fi-ta-search-input {
+    padding-left: 2.1rem !important;
+    padding-right: 0.75rem !important;
+    padding-top: 0.35rem !important;
+    padding-bottom: 0.35rem !important;
+    min-height: 36px !important;
+    border-radius: 9px !important;
+    font-size: 12.5px !important;
+    border: 1px solid #dce0e5 !important;
+    background-color: #FFFFFF !important;
+}
+
+.fi-ta-table {
+    width: 100%;
+    text-align: left;
+    border-collapse: collapse;
+    font-size: 13.5px;
+}
+
+.fi-ta-thead {
+    background-color: #f9fafb;
+    border-bottom: 1px solid #e3e6ea;
+}
+
+.fi-ta-th {
+    padding: 0.7rem 0.95rem;
+    font-size: 12px;
+    font-weight: 600;
+    color: #464a53;
+    white-space: nowrap;
+    user-select: none;
+}
+
+.fi-ta-th:first-child,
+.fi-ta-td:first-child {
+    padding-left: 1.25rem;
+}
+
+.fi-ta-th:last-child,
+.fi-ta-td:last-child {
+    padding-right: 1.25rem;
+}
+
+.fi-ta-tbody > tr {
+    border-bottom: 1px solid #eef0f3;
+    transition: background-color 110ms ease;
+}
+
+.fi-ta-tbody > tr:last-child {
+    border-bottom: none;
+}
+
+.fi-ta-tr:hover {
+    background-color: #f9fafb;
+}
+
+.fi-ta-tr-selected {
+    background-color: rgba(242, 249, 240, 0.55);
+}
+
+.fi-ta-td {
+    padding: 0.8rem 0.95rem;
+    color: #373a41;
+    vertical-align: middle;
+}
+
+.fi-ta-tfoot {
+    background-color: #fafbfc;
+    border-top: 1px solid #e3e6ea;
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+.fi-ta-footer {
+    padding: 0.65rem 1.25rem;
+    background-color: #fafbfc;
+    border-top: 1px solid #e3e6ea;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.5rem;
+    font-size: 12px;
+    color: #7b8089;
+}
+
+.fi-ta-code {
+    display: inline-block;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #373a41;
+    background-color: #f4f6f8;
+    border: 1px solid #e3e6ea;
+    padding: 0.12rem 0.48rem;
+    border-radius: 6px;
+    white-space: nowrap;
+}
+
+.fi-ta-action {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 12px;
+    font-weight: 600;
+    color: #2b9610;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 120ms ease;
+}
+
+.fi-ta-action:hover {
+    color: #1f6f0b;
+    text-decoration: underline;
+}
+
+.fi-ta-action-muted {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    font-size: 12px;
+    font-weight: 500;
+    color: #52565e;
+    white-space: nowrap;
+    cursor: pointer;
+    transition: color 120ms ease;
+}
+
+.fi-ta-action-muted:hover {
+    color: #26292e;
+    text-decoration: underline;
+}
+
+.fi-checkbox {
+    width: 15px;
+    height: 15px;
+    border-radius: 4px;
+    border: 1px solid #c8cfd8;
+    accent-color: #2b9610;
+    cursor: pointer;
+}
+
 @media print {
     .no-print {
         display: none !important;

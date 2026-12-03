@@ -59,7 +59,7 @@
             </div>
 
             {{-- Primary Navigation (6 rustige items) --}}
-            <nav class="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
+            <nav id="gcn-nav-list" class="flex-1 px-3 py-5 space-y-1 overflow-y-auto">
                 @foreach($nav as [$route, $match, $label, $icon, $badge])
                     @php $active = request()->routeIs($match); @endphp
                     <a href="{{ route($route) }}"
@@ -83,7 +83,7 @@
             {{-- Subtiele footer: Gebruiker + stille sync-status --}}
             <div class="p-3.5 border-t border-white/[0.07] space-y-3">
                 @if(isset($activeUser) && isset($allRoleUsers))
-                    <form action="{{ route('role.switch') }}" method="POST">
+                    <form action="{{ route('role.switch') }}" method="POST" data-sync>
                         @csrf
                         <div class="flex items-center gap-2.5 px-2.5 py-2 rounded-xl bg-white/[0.05]">
                             <span class="w-7 h-7 rounded-lg bg-[#373a41] text-[#afc5d2] font-display text-[11px] font-bold flex items-center justify-center shrink-0">
@@ -103,13 +103,15 @@
                     </form>
                 @endif
 
-                <div class="px-2.5 flex items-center justify-between text-[11px] text-zinc-500">
+                <a id="gcn-robaws-pill" href="{{ route('robaws.index') }}" class="px-2.5 py-1 rounded-lg hover:bg-white/[0.04] flex items-center justify-between text-[11px] text-zinc-500 hover:text-zinc-300 transition">
                     <span class="flex items-center gap-2">
                         <span class="w-1.5 h-1.5 rounded-full {{ $counts['sync_errors'] > 0 ? 'bg-amber-400' : 'bg-[#3ec916]/80' }}"></span>
                         <span>Robaws sync</span>
                     </span>
-                    <span>Actief</span>
-                </div>
+                    <span class="{{ $counts['sync_errors'] > 0 ? 'text-amber-300 font-medium' : '' }}">
+                        {{ $counts['sync_errors'] > 0 ? $counts['sync_errors'].' fout' : 'Synchroon' }}
+                    </span>
+                </a>
             </div>
         </aside>
 
@@ -163,7 +165,7 @@
 
         {{-- Main Content Area --}}
         <div class="flex-1 flex flex-col min-w-0">
-            <header class="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-xs border-b border-[#e3e6ea] px-4 lg:px-10 flex items-center justify-between gap-4 no-print">
+            <header id="gcn-header-bar" class="sticky top-0 z-30 h-16 bg-white/95 backdrop-blur-xs border-b border-[#e3e6ea] px-4 lg:px-10 flex items-center justify-between gap-4 no-print">
                 <div class="flex items-center gap-3 min-w-0">
                     <button @click="mobileNavOpen = true" class="lg:hidden p-2 -ml-2 rounded-lg text-gcn-slate hover:bg-[#f6f7f9]" aria-label="Menu">
                         <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" d="M4 6h16M4 12h16M4 18h16"/></svg>
@@ -181,7 +183,7 @@
                 </div>
             </header>
 
-            <main class="flex-1 px-4 lg:px-10 py-8">
+            <main id="gcn-main-view" class="flex-1 px-4 lg:px-10 py-8">
                 <div class="max-w-6xl mx-auto space-y-7">
                     @if(session('status'))
                         <div class="fi-section px-4 py-3 text-sm text-[#236e0f] bg-[#f1f8ef] border-[#d3ecd0] flex items-center justify-between no-print" x-data="{ s: true }" x-show="s">

@@ -6,6 +6,7 @@ use App\Models\ExecutionLog;
 use App\Models\Project;
 use App\Models\Schedule;
 use App\Services\AuditService;
+use App\Services\RobawsSyncService;
 use App\Support\RoleContext;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,17 +14,19 @@ use Illuminate\View\View;
 
 class ExecutionController extends Controller
 {
+    public function __construct(private readonly RobawsSyncService $robaws) {}
+
     public function index(Request $request): View
     {
-        $schedules = Schedule::with(['project.customer', 'project.elements', 'project.supplierOrders', 'project.executionLogs.user'])
+        $schedules = Schedule::with(['project.customer', 'project.elements', 'project.supplierOrders', 'project.versions', 'project.executionLogs.user'])
             ->whereIn('status', ['definitief', 'in_uitvoering', 'voorlopig'])
             ->orderBy('planned_date')
             ->get();
 
         $selectedProjectId = $request->query('project_id');
         $activeProject = $selectedProjectId
-            ? Project::with(['customer', 'elements', 'supplierOrders', 'schedules', 'executionLogs.user'])->find($selectedProjectId)
-            : ($schedules->first()?->project ?? Project::with(['customer', 'elements', 'supplierOrders', 'schedules', 'executionLogs.user'])->whereIn('status', ['in_uitvoering', 'ingepland', 'besteld'])->first());
+            ? Project::with(['customer', 'elements', 'supplierOrders', 'versions', 'schedules', 'executionLogs.user'])->find($selectedProjectId)
+            : ($schedules->first()?->project ?? Project::with(['customer', 'elements', 'supplierOrders', 'versions', 'schedules', 'executionLogs.user'])->whereIn('status', ['in_uitvoering', 'ingepland', 'besteld'])->first());
 
         return view('execution.index', [
             'schedules' => $schedules,
@@ -81,6 +84,8 @@ class ExecutionController extends Controller
             }
         }
 
+        $this->robaws->syncLatestHours($project->fresh(['customer', 'elements', 'versions', 'executionLogs']));
+
         $typeLabel = ExecutionLog::TYPES[$validated['log_type']] ?? $validated['log_type'];
 
         AuditService::record(
@@ -91,7 +96,12 @@ class ExecutionController extends Controller
             $project->id
         );
 
+        if ($request->input('return_to') === 'project') {
+            return redirect()->route('projects.show', ['project' => $project, 'tab' => 'uitvoering'])
+                ->with('status', "{$typeLabel} opgeslagen. Nacalculatie en Robaws uren zijn direct bijgewerkt.");
+        }
+
         return redirect()->route('execution.index', ['project_id' => $project->id])
-            ->with('status', "{$typeLabel} opgeslagen bij {$project->calculation_number}. Nacalculatie is direct bijgewerkt.");
+            ->with('status', "{$typeLabel} opgeslagen bij {$project->calculation_number}. Nacalculatie en Robaws zijn direct bijgewerkt.");
     }
 }

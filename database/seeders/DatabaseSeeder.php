@@ -16,7 +16,6 @@ use App\Models\Schedule;
 use App\Models\SupplierOrder;
 use App\Models\User;
 use App\Services\CalculationRuleEngine;
-use Carbon\Carbon;
 use Illuminate\Database\Seeder;
 
 class DatabaseSeeder extends Seeder
@@ -1546,9 +1545,44 @@ class DatabaseSeeder extends Seeder
             'planned_by' => $mark->id,
         ]);
 
-        // Extra AI-Extracties zodat alle 3 de AI-stromen (§6) direct te demonstreren zijn
+        // Project 10: Binnengekomen AI-aanvraag gekoppeld aan eigen projectdossier (Bouwbedrijf Kooi)
+        $c10 = Customer::create([
+            'robaws_id' => 'RBW-REL-1204',
+            'name' => 'Bouwbedrijf Kooi',
+            'contact_person' => 'Dhr. P. Kooi',
+            'email' => 'calculatie@bouwbedrijfkooi.nl',
+            'phone' => '050-3148800',
+            'address' => 'Hereweg 92',
+            'postal_code' => '9725 AG',
+            'city' => 'Groningen',
+            'distance_km' => 22,
+            'customer_type' => 'zakelijk',
+            'synced_at' => now()->subHours(3),
+        ]);
+
+        $p10 = Project::create([
+            'calculation_number' => 'GCN-2026-0143',
+            'customer_id' => $c10->id,
+            'title' => 'Aanvraag Hereweg 92 — 7 ruiten (voorzetraam & HR++)',
+            'site_address' => 'Hereweg 92',
+            'site_postal_code' => '9725 AG',
+            'site_city' => 'Groningen',
+            'distance_km' => 22,
+            'calculation_date' => now()->toDateString(),
+            'status' => 'aanvraag',
+            'object_type' => 'woning_oud',
+            'wind_zone' => 'II',
+            'building_height_m' => 7.00,
+            'price_list_id' => $priceListActive->id,
+            'margin_pct' => 18.00,
+            'calculation_duration_minutes' => 6,
+            'notes' => 'Binnengekomen e-mailaanvraag — AI-voorstel staat klaar voor controle binnen dit projectdossier.',
+            'created_by' => $hendrik->id,
+        ]);
+
+        // Extra AI-Extracties netjes gekoppeld aan hun bijbehorende project!
         AiExtraction::create([
-            'project_id' => null,
+            'project_id' => $p10->id,
             'supplier_order_id' => null,
             'type' => 'aanvraag_uitlezen',
             'source_label' => 'E-mail aanvraag Bouwbedrijf Kooi — 7 ruiten Hereweg Groningen',

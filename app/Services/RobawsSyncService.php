@@ -182,6 +182,44 @@ class RobawsSyncService
         return $this->syncProjectEntity($project, $log->entity_type, false, $suffix);
     }
 
+    /**
+     * Werk het uren- en nacalculatie-record voor een project synchroon bij in Robaws zonder dubbele records.
+     */
+    public function syncLatestHours(Project $project): RobawsSyncLog
+    {
+        $idempotencyKey = "robaws:uren:project-{$project->id}:actueel";
+        $existing = RobawsSyncLog::where('idempotency_key', $idempotencyKey)->first();
+        $robawsRef = $existing?->robaws_reference ?: 'RBW-URN-2026-'.str_pad((string) ($project->id * 41), 4, '0', STR_PAD_LEFT);
+        $payload = $this->buildPayload($project, 'uren');
+
+        $log = RobawsSyncLog::updateOrCreate(
+            ['idempotency_key' => $idempotencyKey],
+            [
+                'entity_type' => 'uren',
+                'entity_id' => $project->id,
+                'project_id' => $project->id,
+                'direction' => 'naar_robaws',
+                'robaws_reference' => $robawsRef,
+                'status' => 'gesynchroniseerd',
+                'attempts' => ($existing?->attempts ?? 0) + 1,
+                'error_message' => null,
+                'payload_json' => $payload,
+                'synced_at' => now(),
+            ]
+        );
+
+        AuditService::record(
+            'robaws_gesynchroniseerd',
+            'RobawsSyncLog',
+            $log->id,
+            "Uren & nacalculatie synchroon doorgezet naar Robaws ({$robawsRef}) voor {$project->calculation_number}.",
+            $project->id,
+            'robaws_sync'
+        );
+
+        return $log;
+    }
+
     private function buildPayload(Project $project, string $entityType): array
     {
         $project->loadMissing(['customer', 'elements', 'versions', 'executionLogs']);
