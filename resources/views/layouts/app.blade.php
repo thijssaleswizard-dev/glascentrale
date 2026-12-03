@@ -8,15 +8,7 @@
     @vite(['resources/css/app.css', 'resources/js/app.js'])
 </head>
 <body class="bg-gcn-canvas text-gcn-slate antialiased"
-      x-data="{
-          mobileNavOpen: false,
-          cmdOpen: false,
-          cmdQuery: '',
-          openCmd() {
-              this.cmdOpen = true;
-              this.$nextTick(() => this.$refs.cmdInput?.focus());
-          }
-      }"
+      x-data="viewportShell('{{ route('execution.index') }}')"
       @keydown.window.prevent.cmd.k="openCmd()"
       @keydown.window.prevent.ctrl.k="openCmd()"
       @keydown.window.escape="cmdOpen = false; mobileNavOpen = false">
@@ -34,7 +26,47 @@
         ];
     @endphp
 
-    <div class="min-h-screen flex">
+    {{-- Mobiele Telefoon-Simulator (390px) voor klantpresentaties --}}
+    <div x-show="viewMode === 'mobile' && !inFrame" x-cloak class="min-h-screen bg-[#eaeef2] flex flex-col no-print">
+        <div class="h-15 bg-white border-b border-[#dce1e7] px-4 lg:px-8 flex flex-wrap items-center justify-between gap-3 shrink-0">
+            <div class="flex items-center gap-3">
+                <span class="font-display text-xs font-bold tracking-wider text-gcn-ink">
+                    GLAS<span class="italic text-[#2b9610]">CENTRALE</span>NOORD
+                </span>
+                <span class="hidden md:inline-block text-xs text-gcn-muted">· Telefoonweergave (390 px)</span>
+            </div>
+
+            <div class="fi-tabs">
+                <button type="button" @click="switchToDesktop()" class="fi-tabs-item !py-1 !px-3 !text-xs">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path stroke-linecap="round" d="M8 20h8M12 16v4"/></svg>
+                    <span>Desktop</span>
+                </button>
+                <button type="button" class="fi-tabs-item fi-tabs-item-active !py-1 !px-3 !text-xs">
+                    <svg class="w-3.5 h-3.5 text-[#2b9610]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path stroke-linecap="round" d="M11 18h2"/></svg>
+                    <span>Mobiel</span>
+                </button>
+            </div>
+
+            <div class="hidden sm:flex items-center gap-2">
+                <button type="button" @click="switchToMobile(uitvoeringUrl)" class="fi-btn-secondary !min-h-[32px] !py-1 !px-3 text-xs">
+                    Open Monteur-app →
+                </button>
+            </div>
+        </div>
+
+        <div class="flex-1 flex items-center justify-center p-4 sm:p-6 overflow-y-auto">
+            <div class="w-[408px] max-w-full rounded-[42px] bg-[#282b31] p-[9px] shadow-[0_24px_60px_-15px_rgba(35,38,43,0.3)] border border-white/10">
+                <div class="h-5 flex items-center justify-center">
+                    <span class="w-16 h-1.5 rounded-full bg-black/45"></span>
+                </div>
+                <div class="w-[390px] max-w-full h-[calc(100vh-132px)] max-h-[812px] min-h-[560px] rounded-[31px] overflow-hidden bg-white">
+                    <iframe x-ref="mobileFrame" :src="frameSrc" @load="onFrameLoad($el)" title="Mobiele telefoonweergave" class="w-full h-full border-0 bg-white"></iframe>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div x-show="viewMode === 'desktop' || inFrame" class="min-h-screen flex">
         {{-- Rustige, matte Antraciet Sidebar (#282b31) --}}
         <aside class="hidden lg:flex lg:flex-col w-[244px] bg-[#282b31] shrink-0 no-print text-white select-none">
             {{-- Brand Lockup --}}
@@ -133,6 +165,19 @@
                         @endforeach
                     </nav>
                 </div>
+                @if(isset($activeUser) && isset($allRoleUsers))
+                    <form action="{{ route('role.switch') }}" method="POST" class="pt-3 border-t border-white/10">
+                        @csrf
+                        <label class="block text-[11px] text-zinc-400 px-2 mb-1">Actieve medewerker / rol</label>
+                        <select name="user_id" onchange="this.form.submit()" class="w-full !bg-[#373a41] !border-white/10 !text-white text-xs px-3 py-2 rounded-xl">
+                            @foreach($allRoleUsers as $u)
+                                <option value="{{ $u->id }}" class="text-[#23262b] bg-white" @selected($activeUser->id === $u->id)>
+                                    {{ $u->name }} ({{ $u->roleLabel() }})
+                                </option>
+                            @endforeach
+                        </select>
+                    </form>
+                @endif
             </div>
         </div>
 
@@ -175,6 +220,19 @@
 
                 <div class="flex items-center gap-2.5">
                     @yield('header_actions')
+
+                    {{-- 1-Klik Desktop / Mobiel Weergave-knop voor klantdemo --}}
+                    <div x-show="!inFrame" class="hidden md:inline-flex fi-tabs !p-0.5">
+                        <button type="button" @click="switchToDesktop()" class="fi-tabs-item fi-tabs-item-active !py-1 !px-2.5 !text-xs" title="Desktopweergave">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path stroke-linecap="round" d="M8 20h8M12 16v4"/></svg>
+                            <span>Desktop</span>
+                        </button>
+                        <button type="button" @click="switchToMobile()" class="fi-tabs-item !py-1 !px-2.5 !text-xs" title="Wissel naar mobiele telefoonweergave">
+                            <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2.5"/><path stroke-linecap="round" d="M11 18h2"/></svg>
+                            <span>Mobiel</span>
+                        </button>
+                    </div>
+
                     <button type="button" @click="openCmd()" class="hidden sm:inline-flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-[#f6f7f9] border border-[#e3e6ea] hover:border-[#c5d3dc] text-xs text-gcn-muted hover:text-gcn-ink transition cursor-pointer">
                         <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35m1.85-5.15a7 7 0 11-14 0 7 7 0 0114 0z"/></svg>
                         <span>Zoeken</span>

@@ -3,6 +3,70 @@ import Alpine from 'alpinejs';
 window.Alpine = Alpine;
 
 /**
+ * Shell state incl. 1-klik Desktop <-> Mobiel (390px telefoon) weergave-wissel voor klantdemo's
+ */
+window.viewportShell = function (uitvoeringUrl = '/uitvoering') {
+    const inFrame = window.self !== window.top;
+    let savedMode = 'desktop';
+    try {
+        if (!inFrame && window.innerWidth >= 768 && sessionStorage.getItem('gcn_viewport_mode') === 'mobile') {
+            savedMode = 'mobile';
+        }
+    } catch (e) {}
+
+    return {
+        inFrame,
+        uitvoeringUrl,
+        mobileNavOpen: false,
+        cmdOpen: false,
+        cmdQuery: '',
+        viewMode: savedMode,
+        frameSrc: savedMode === 'mobile' ? window.location.href : 'about:blank',
+        lastFrameUrl: window.location.href,
+
+        openCmd() {
+            this.cmdOpen = true;
+            this.$nextTick(() => this.$refs.cmdInput?.focus());
+        },
+        switchToMobile(targetUrl = null) {
+            const url = targetUrl || window.location.href;
+            this.frameSrc = url;
+            this.lastFrameUrl = url;
+            this.viewMode = 'mobile';
+            try {
+                sessionStorage.setItem('gcn_viewport_mode', 'mobile');
+            } catch (e) {}
+        },
+        switchToDesktop() {
+            try {
+                sessionStorage.setItem('gcn_viewport_mode', 'desktop');
+            } catch (e) {}
+            if (this.lastFrameUrl && this.lastFrameUrl !== 'about:blank') {
+                try {
+                    const next = new URL(this.lastFrameUrl, window.location.origin);
+                    const cur = new URL(window.location.href);
+                    if (next.pathname + next.search !== cur.pathname + cur.search) {
+                        window.location.href = next.pathname + next.search + next.hash;
+                        return;
+                    }
+                } catch (e) {}
+            }
+            this.viewMode = 'desktop';
+            this.frameSrc = 'about:blank';
+        },
+        onFrameLoad(iframeEl) {
+            try {
+                const href = iframeEl?.contentWindow?.location?.href;
+                if (!href || href === 'about:blank') return;
+                this.lastFrameUrl = href;
+                const parsed = new URL(href, window.location.origin);
+                window.history.replaceState({}, '', parsed.pathname + parsed.search + parsed.hash);
+            } catch (e) {}
+        },
+    };
+};
+
+/**
  * Live Calculatie & Keuzeregels Configurator (incl. live prijs, uren & indicatieve AI-fotomaat)
  */
 window.elementRuleForm = function (rules, minBillingM2, windZone, buildingHeightM, rates = {}, laborHourlyRate = 68, marginPct = 18, photoEstimateUrl = '', projectId = null) {
